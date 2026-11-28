@@ -556,3 +556,25 @@ export async function updateMerchantShop(payload) {
   const s = await request('/merchant/shop', { method: 'PUT', body: payload })
   return { id: s.id, shopName: s.shopName, intro: s.intro || '', contact: s.contact || '', status: s.status }
 }
+
+/* ---------------- 商家评价管理 ---------------- */
+
+export async function fetchMerchantReviews({ status, page = 1, size = 50 } = {}) {
+  const statusCode = status ? REVIEW_STATUS_CODE[status] : undefined
+  const res = await request('/merchant/reviews', { params: { status: statusCode, page, size } })
+  return {
+    list: res.list.map((r) => ({
+      ...r,
+      status: REVIEW_STATUS_TEXT[r.status] || r.status,
+      replyStatus: r.replyStatus === null || r.replyStatus === undefined
+        ? null
+        : REVIEW_STATUS_TEXT[r.replyStatus] || String(r.replyStatus),
+      createdAt: formatTime(r.createdAt)
+    })),
+    total: res.total
+  }
+}
+
+export async function replyMerchantReview(id, content) {
+  return request(`/merchant/reviews/${id}/reply`, { method: 'POST', body: { content } })
+}

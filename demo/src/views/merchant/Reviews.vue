@@ -43,7 +43,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchReviews } from '../../api'
+import { fetchReviews, fetchMerchantReviews, replyMerchantReview, isReal } from '../../api'
 import { AUDIT_STATUS } from '../../mock/config'
 import store from '../../store'
 
@@ -59,7 +59,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const res = await fetchReviews({ merchantId: store.state.user?.id || 1, size: 50 })
+    const res = isReal()
+      ? await fetchMerchantReviews({ size: 50 })
+      : await fetchReviews({ merchantId: store.state.user?.id || 1, size: 50 })
     list.value = res.list
   } catch (e) {
     error.value = e.message
@@ -81,7 +83,8 @@ async function onSubmit() {
   }
   submitting.value = true
   try {
-    await store.replyReview(editing.value.id, replyText.value)
+    if (isReal()) await replyMerchantReview(editing.value.id, replyText.value)
+    else await store.replyReview(editing.value.id, replyText.value)
     dialog.value = false
     ElMessage.success('回复已提交，等待平台审核')
     load()

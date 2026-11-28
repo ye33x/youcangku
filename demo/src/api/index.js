@@ -244,6 +244,15 @@ export function updateMerchantShop(payload) {
   return real.updateMerchantShop(payload)
 }
 
+/** 已对接后端：商家评价管理 */
+export function fetchMerchantReviews(options = {}) {
+  return isReal() ? real.fetchMerchantReviews(options) : mock.fetchReviews(options)
+}
+
+export function replyMerchantReview(id, content) {
+  return real.replyMerchantReview(id, content)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders
