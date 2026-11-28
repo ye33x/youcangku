@@ -7,9 +7,19 @@
  */
 import * as real from './real'
 import * as mock from '../mock/api'
+import * as mockAuth from '../mock/auth'
 import { isReal } from './mode'
 
 export { apiMode, setApiMode, isReal } from './mode'
+
+/** 注册 / 入驻：real 模式写后端数据库，mock 模式写内存 */
+export function registerUser(payload) {
+  return isReal() ? real.registerUser(payload) : mockAuth.registerUser(payload)
+}
+
+export function registerMerchant(payload) {
+  return isReal() ? real.registerMerchant(payload) : mockAuth.registerMerchant(payload)
+}
 export { ApiError } from './real'
 
 /** 已对接后端：商品 */

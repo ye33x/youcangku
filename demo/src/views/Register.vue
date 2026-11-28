@@ -102,7 +102,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock, Iphone, Shop } from '@element-plus/icons-vue'
-import { registerUser, registerMerchant } from '../mock/auth'
+import { registerUser, registerMerchant } from '../api'
 
 const router = useRouter()
 
@@ -160,12 +160,13 @@ function sendCode() {
   }
   errors.phone = ''
   sentCode.value = '123456'
+  form.code = '123456'
   countdown.value = 60
   const timer = setInterval(() => {
     countdown.value -= 1
     if (countdown.value <= 0) clearInterval(timer)
   }, 1000)
-  ElMessage.success('验证码已发送（演示验证码：123456）')
+  ElMessage.success('验证码已发送并自动填好（演示验证码：123456）')
 }
 
 function validate() {
@@ -205,7 +206,8 @@ function validate() {
 async function onSubmit() {
   errorMsg.value = ''
   if (!validate()) {
-    ElMessage.warning('请检查表单中标红的部分')
+    const first = Object.values(errors).find((v) => v)
+    ElMessage.warning(first || '请检查表单中标红的部分')
     return
   }
   submitting.value = true

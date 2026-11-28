@@ -53,10 +53,12 @@ import { ElMessage } from 'element-plus'
 import { Back } from '@element-plus/icons-vue'
 import { categories, products } from '../../mock/db'
 import store from '../../store'
+import { fetchCategories, fetchMerchantProducts, saveProduct, isReal } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
 const saving = ref(false)
+const real = isReal()
 
 const isEdit = computed(() => !!route.params.id)
 const emojis = ['🌰', '🥜', '🍇', '🫘', '🌻', '🎃', '🥭', '🥣', '🎁']
@@ -66,11 +68,49 @@ const form = reactive({
   originPlace: '', spec: '', stock: 100, emoji: '🌰', detail: ''
 })
 
-const categoryOptions = categories
-  .filter((c) => c.parentId === 0)
-  .map((c) => ({ ...c, children: categories.filter((x) => x.parentId === c.id) }))
+/** 真实模式下保留主图路径，保存时原样回传 */
+const mainImage = ref('')
+
+const categoryOptions = ref(
+  categories
+    .filter((c) => c.parentId === 0)
+    .map((c) => ({ ...c, children: categories.filter((x) => x.parentId === c.id) }))
+)
+
+/** 真实模式：分类树、商品详情都从后端取 */
+async function loadReal() {
+  try {
+    const tree = await fetchCategories()
+    categoryOptions.value = tree.map((c) => ({
+      ...c,
+      children: (c.children || []).map((x) => ({ ...x }))
+    }))
+    if (!isEdit.value) return
+    const res = await fetchMerchantProducts({ page: 1, size: 200 })
+    const p = res.list.find((x) => x.id === Number(route.params.id))
+    if (!p) {
+      ElMessage.error('商品不存在')
+      router.push('/merchant/products')
+      return
+    }
+    const leaf = p.categoryId
+    const parent = tree.find((c) => c.id === leaf || (c.children || []).some((x) => x.id === leaf))?.id || leaf
+    mainImage.value = p.mainImage || ''
+    Object.assign(form, {
+      id: p.id, name: p.name, categoryPath: [parent, leaf], price: p.price,
+      originPrice: p.originPrice, originPlace: p.originPlace, spec: p.spec,
+      stock: p.stock, emoji: p.emoji, detail: p.detail
+    })
+  } catch (e) {
+    ElMessage.error(e.message || '加载商品失败')
+  }
+}
 
 onMounted(() => {
+  if (real) {
+    loadReal()
+    return
+  }
   if (!isEdit.value) return
   const p = products.find((x) => x.id === Number(route.params.id))
   if (!p) {
@@ -95,17 +135,37 @@ async function onSave() {
     ElMessage.warning('售价必须大于 0')
     return
   }
+  const categoryId = form.categoryPath?.[1] || form.categoryPath?.[0]
   saving.value = true
-  await new Promise((r) => setTimeout(r, 600))
-  store.saveProduct({
-    id: form.id, name: form.name,
-    categoryId: form.categoryPath?.[1] || form.categoryPath?.[0],
-    price: form.price, originPrice: form.originPrice, originPlace: form.originPlace,
-    spec: form.spec, stock: form.stock, emoji: form.emoji, detail: form.detail
-  })
-  saving.value = false
-  ElMessage.success(isEdit.value ? '商品已更新' : '商品已发布（默认上架）')
-  router.push('/merchant/products')
+  try {
+    if (real) {
+      await saveProduct({
+        id: form.id || undefined,
+        name: form.name,
+        categoryId,
+        price: form.price,
+        originPrice: form.originPrice,
+        originPlace: form.originPlace,
+        spec: form.spec,
+        stock: form.stock,
+        mainImage: mainImage.value || '/img/product/new.jpg',
+        detail: form.detail
+      })
+    } else {
+      await new Promise((r) => setTimeout(r, 600))
+      store.saveProduct({
+        id: form.id, name: form.name, categoryId,
+        price: form.price, originPrice: form.originPrice, originPlace: form.originPlace,
+        spec: form.spec, stock: form.stock, emoji: form.emoji, detail: form.detail
+      })
+    }
+    ElMessage.success(isEdit.value ? '商品已更新' : '商品已发布（默认上架）')
+    router.push('/merchant/products')
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
