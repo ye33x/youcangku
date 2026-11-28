@@ -8,7 +8,6 @@
           <el-input v-model="form.intro" type="textarea" :rows="3" maxlength="120" show-word-limit />
         </el-form-item>
         <el-form-item label="联系方式"><el-input v-model="form.phone" /></el-form-item>
-        <el-form-item label="营业状态"><el-switch v-model="form.opened" active-text="营业中" inactive-text="已打烊" /></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="onSave">保存</el-button></el-form-item>
       </el-form>
 
@@ -31,8 +30,7 @@ const saving = ref(false)
 const form = reactive({
   shopName: current.shopName,
   intro: current.intro,
-  phone: current.phone,
-  opened: current.status === 1
+  phone: current.phone
 })
 
 async function load() {
@@ -42,7 +40,6 @@ async function load() {
     form.shopName = s.shopName
     form.intro = s.intro
     form.phone = s.contact
-    form.opened = s.status === 1
   } catch (e) {
     ElMessage.error(e.message)
   }
@@ -59,8 +56,7 @@ async function onSave() {
       await updateMerchantShop({
         shopName: form.shopName,
         intro: form.intro,
-        contact: form.phone,
-        status: form.opened ? 1 : 0
+        contact: form.phone
       })
       await load()
     } else {
@@ -68,7 +64,6 @@ async function onSave() {
       current.shopName = form.shopName
       current.intro = form.intro
       current.phone = form.phone
-      current.status = form.opened ? 1 : 0
     }
     ElMessage.success('店铺信息已保存')
   } catch (e) {
