@@ -48,7 +48,9 @@ async function request(path, { method = 'GET', body, params } = {}) {
       signal: controller.signal
     })
   } catch (e) {
-    if (e.name === 'AbortError') throw new ApiError('请求超时（10 秒），请检查后端是否已启动', 'TIMEOUT')
+    if (e.name === 'AbortError') {
+      throw new ApiError('请求超时（10 秒）：请检查后端(8080)与 MySQL(3306) 是否都在运行', 'TIMEOUT')
+    }
     throw new ApiError('网络异常，无法连接后端服务', 'NETWORK')
   } finally {
     clearTimeout(timer)

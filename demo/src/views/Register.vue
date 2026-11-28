@@ -21,7 +21,7 @@
         <li v-for="b in benefits" :key="b">{{ b }}</li>
       </ul>
 
-      <p class="note">Demo 环境：注册信息只写入浏览器内存，不会真的发送短信或提交资质。</p>
+      <p class="note">演示环境：先点「获取验证码」，验证码固定为 123456；注册信息会真实写入后端数据库。</p>
     </div>
 
     <div class="form-side">
