@@ -153,7 +153,8 @@ function resetAddrForm() {
   Object.assign(addrForm, {
     receiver: '',
     phone: '',
-    region: ['江苏省', '南京市', '鼓楼区'],
+    // 真实模式不预填地区，避免用户没选就被存成江苏南京
+    region: real ? [] : ['江苏省', '南京市', '鼓楼区'],
     detail: '',
     isDefault: false
   })
@@ -178,8 +179,8 @@ function openEdit(a) {
 }
 
 async function onSaveAddress() {
-  if (!addrForm.receiver || !addrForm.phone || !addrForm.detail) {
-    ElMessage.warning('请填写收货人、手机号与详细地址')
+  if (!addrForm.receiver || !addrForm.phone || !addrForm.detail || (addrForm.region || []).length < 3) {
+    ElMessage.warning('请完整填写收货人、手机号、所在地区与详细地址')
     return
   }
   if (!/^1[3-9]\d{9}$/.test(addrForm.phone)) {
