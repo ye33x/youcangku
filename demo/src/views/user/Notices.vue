@@ -48,7 +48,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchNotices } from '../../api'
+import { fetchNotices, fetchPublicNotices, isReal } from '../../api'
 import store from '../../store'
 
 const loading = ref(false)
@@ -59,8 +59,8 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const all = await fetchNotices()
-    list.value = all.filter((n) => n.status === '已发布')
+    const all = isReal() ? await fetchPublicNotices() : await fetchNotices()
+    list.value = isReal() ? all : all.filter((n) => n.status === '已发布')
   } catch (e) {
     error.value = e.message
   } finally {

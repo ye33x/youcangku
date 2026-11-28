@@ -34,7 +34,7 @@
           </el-table-column>
         </el-table>
         <p class="muted small mt-16">
-          禁用后该账号将无法登录对应端；演示环境不会真正拦截，仅改变列表状态与日志。
+          禁用后该账号将无法登录对应端（后端登录时会校验状态）。
         </p>
       </AsyncBlock>
     </div>
@@ -45,7 +45,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchAccounts } from '../../api'
+import { fetchAccounts, fetchAccountPage, setAccountStatus, isReal } from '../../api'
 import store from '../../store'
 
 const kind = ref('merchant')
@@ -57,7 +57,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    list.value = await fetchAccounts(kind.value)
+    if (isReal()) {
+      const type = kind.value === 'merchant' ? 'MERCHANT' : 'USER'
+      const res = await fetchAccountPage(type, { page: 1, size: 50 })
+      list.value = res.list
+    } else {
+      list.value = await fetchAccounts(kind.value)
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -73,11 +79,18 @@ async function onToggle(row) {
       disabling ? '禁用账号' : '启用账号',
       { type: disabling ? 'warning' : 'info' }
     )
-    row.status = disabling ? 0 : 1
-    store.addLog(disabling ? 'ACCOUNT_DISABLE' : 'ACCOUNT_ENABLE', '管理员', '账号 #' + row.id)
+    const next = disabling ? 0 : 1
+    if (isReal()) {
+      const type = kind.value === 'merchant' ? 'MERCHANT' : 'USER'
+      await setAccountStatus(type, row.id, next)
+      await load()
+    } else {
+      row.status = next
+      store.addLog(disabling ? 'ACCOUNT_DISABLE' : 'ACCOUNT_ENABLE', '管理员', '账号 #' + row.id)
+    }
     ElMessage.success(disabling ? '已禁用' : '已启用')
   } catch (e) {
-    if (e !== 'cancel') ElMessage.error('操作失败')
+    if (e !== 'cancel') ElMessage.error(e.message || '操作失败')
   }
 }
 

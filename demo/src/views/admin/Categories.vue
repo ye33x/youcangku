@@ -13,7 +13,7 @@
           <el-table-column prop="sort" label="排序" width="90" />
           <el-table-column label="商品数" width="100">
             <template #default="{ row }">
-              <span :class="{ 'warn-text': productCount(row.id) > 0 }">{{ productCount(row.id) }}</span>
+              <span :class="{ 'warn-text': !real && productCount(row.id) > 0 }">{{ real ? '—' : productCount(row.id) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100">
@@ -53,7 +53,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchCategories } from '../../api'
+import { fetchCategories, fetchAdminCategories, createCategory, updateCategory, deleteCategory, isReal } from '../../api'
 import { categories, products } from '../../mock/db'
 import store from '../../store'
 
@@ -64,6 +64,7 @@ const dialog = ref(false)
 const editing = ref(null)
 const parent = ref(null)
 const form = reactive({ name: '', sort: 0 })
+const real = isReal()
 
 const tree = computed(() => {
   const tops = list.value.filter((c) => c.parentId === 0)
@@ -84,8 +85,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const tops = await fetchCategories()
-    list.value = tops.flatMap((t) => [t, ...t.children])
+    if (real) {
+      const tops = await fetchAdminCategories()
+      list.value = tops.flatMap((t) => [t, ...(t.children || [])])
+    } else {
+      const tops = await fetchCategories()
+      list.value = tops.flatMap((t) => [t, ...t.children])
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -109,9 +115,24 @@ function openEdit(row) {
   dialog.value = true
 }
 
-function onSave() {
+async function onSave() {
   if (!form.name.trim()) {
     ElMessage.warning('请输入分类名称')
+    return
+  }
+  if (real) {
+    try {
+      if (editing.value) {
+        await updateCategory(editing.value.id, { name: form.name, sort: form.sort })
+      } else {
+        await createCategory({ parentId: parent.value?.id || 0, name: form.name, sort: form.sort, status: 1 })
+      }
+      dialog.value = false
+      await load()
+      ElMessage.success(editing.value ? '分类已更新' : '分类已新增')
+    } catch (e) {
+      ElMessage.error(e.message)
+    }
     return
   }
   if (editing.value) {
@@ -129,6 +150,17 @@ function onSave() {
 }
 
 async function onDelete(row) {
+  if (real) {
+    try {
+      await ElMessageBox.confirm(`确认删除分类「${row.name}」？`, '删除分类', { type: 'warning' })
+      await deleteCategory(row.id)
+      await load()
+      ElMessage.success('分类已删除')
+    } catch (e) {
+      if (e !== 'cancel') ElMessage.error(e.message || '操作失败')
+    }
+    return
+  }
   const count = products.filter((p) => p.categoryId === row.id).length
   if (count > 0) {
     ElMessageBox.alert(`「${row.name}」下还有 ${count} 件商品，禁止删除。请先将商品转移到其他分类。`,

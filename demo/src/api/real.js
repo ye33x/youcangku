@@ -451,3 +451,76 @@ export async function toggleKeyword(id) {
 export async function deleteKeyword(id) {
   return request(`/admin/reviews/keywords/${id}`, { method: 'DELETE' })
 }
+
+/* ---------------- 公告 ---------------- */
+
+export async function fetchAdminNotices({ keyword } = {}) {
+  const list = await request('/admin/notices', { params: { keyword } })
+  return list.map(adaptNotice)
+}
+
+function adaptNotice(n) {
+  return {
+    ...n,
+    statusCode: n.status,
+    status: n.status === 1 ? '已发布' : '已下架',
+    createdAt: formatTime(n.createdAt)
+  }
+}
+
+export async function createNotice(payload) {
+  return request('/admin/notices', { method: 'POST', body: payload })
+}
+
+export async function updateNotice(id, payload) {
+  return request(`/admin/notices/${id}`, { method: 'PUT', body: payload })
+}
+
+export async function toggleNoticeStatus(id) {
+  return request(`/admin/notices/${id}/status`, { method: 'PUT' })
+}
+
+export async function deleteNotice(id) {
+  return request(`/admin/notices/${id}`, { method: 'DELETE' })
+}
+
+export async function fetchPublicNotices() {
+  const list = await request('/public/notices')
+  return list.map(adaptNotice)
+}
+
+/* ---------------- 分类（管理端） ---------------- */
+
+export async function fetchAdminCategories() {
+  return request('/admin/categories')
+}
+
+export async function createCategory(payload) {
+  return request('/admin/categories', { method: 'POST', body: payload })
+}
+
+export async function updateCategory(id, payload) {
+  return request(`/admin/categories/${id}`, { method: 'PUT', body: payload })
+}
+
+export async function toggleCategoryStatus(id) {
+  return request(`/admin/categories/${id}/status`, { method: 'PUT' })
+}
+
+export async function deleteCategory(id) {
+  return request(`/admin/categories/${id}`, { method: 'DELETE' })
+}
+
+/* ---------------- 账号（管理端） ---------------- */
+
+export async function fetchAccountPage(type, { keyword, page = 1, size = 10 } = {}) {
+  const res = await request('/admin/accounts', { params: { type, keyword, page, size } })
+  return {
+    list: res.list.map((a) => ({ ...a, createdAt: formatTime(a.createdAt) })),
+    total: res.total
+  }
+}
+
+export async function setAccountStatus(type, id, status) {
+  return request(`/admin/accounts/${type}/${id}/status`, { method: 'PUT', params: { status } })
+}

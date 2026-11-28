@@ -55,6 +55,7 @@ import { Plus } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
 import { notices } from '../../mock/db'
 import { fakeRequest, sleep } from '../../mock/config'
+import { fetchAdminNotices, createNotice, updateNotice, toggleNoticeStatus, isReal } from '../../api'
 import store from '../../store'
 
 const loading = ref(false)
@@ -68,6 +69,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
+    if (isReal()) {
+      list.value = await fetchAdminNotices()
+      return
+    }
     list.value = await fakeRequest([...notices].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), {
       label: '加载公告'
     })
@@ -88,6 +93,22 @@ function openEdit(row) {
 async function onSave() {
   if (!form.title.trim() || !form.content.trim()) {
     ElMessage.warning('标题与内容不能为空')
+    return
+  }
+  if (isReal()) {
+    try {
+      if (editing.value) {
+        await updateNotice(editing.value.id, { title: form.title, content: form.content })
+        ElMessage.success('公告已更新')
+      } else {
+        await createNotice({ title: form.title, content: form.content, status: 1 })
+        ElMessage.success('公告已发布')
+      }
+      dialog.value = false
+      load()
+    } catch (e) {
+      ElMessage.error(e.message)
+    }
     return
   }
   await sleep(400)
@@ -111,11 +132,22 @@ async function onSave() {
   load()
 }
 
-function onToggle(row) {
+async function onToggle(row) {
+  if (isReal()) {
+    try {
+      await toggleNoticeStatus(row.id)
+      await load()
+    } catch (e) {
+      ElMessage.error(e.message)
+    }
+    return
+  }
   row.status = row.status === '已发布' ? '已下架' : '已发布'
   store.addLog(row.status === '已发布' ? 'NOTICE_PUBLISH' : 'NOTICE_OFFLINE', '管理员', '公告 ' + row.title)
   ElMessage.success(row.status === '已发布' ? '已重新上架' : '已下架')
 }
+
+onMounted(load)
 </script>
 
 <style scoped>

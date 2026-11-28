@@ -169,6 +169,67 @@ export function deleteKeyword(id) {
   return real.deleteKeyword(id)
 }
 
+/* ---------------- 公告 ---------------- */
+
+export function fetchAdminNotices(options = {}) {
+  return isReal() ? real.fetchAdminNotices(options) : mock.fetchNotices(options)
+}
+
+export function createNotice(payload) {
+  return real.createNotice(payload)
+}
+
+export function updateNotice(id, payload) {
+  return real.updateNotice(id, payload)
+}
+
+export function toggleNoticeStatus(id) {
+  return real.toggleNoticeStatus(id)
+}
+
+export function deleteNotice(id) {
+  return real.deleteNotice(id)
+}
+
+/** 用户端公告：只含已发布 */
+export function fetchPublicNotices() {
+  return isReal() ? real.fetchPublicNotices() : mock.fetchNotices({})
+}
+
+/* ---------------- 分类 ---------------- */
+
+export function fetchAdminCategories() {
+  return isReal() ? real.fetchAdminCategories() : mock.fetchCategories()
+}
+
+export function createCategory(payload) {
+  return real.createCategory(payload)
+}
+
+export function updateCategory(id, payload) {
+  return real.updateCategory(id, payload)
+}
+
+export function toggleCategoryStatus(id) {
+  return real.toggleCategoryStatus(id)
+}
+
+export function deleteCategory(id) {
+  return real.deleteCategory(id)
+}
+
+/* ---------------- 账号 ---------------- */
+
+export function fetchAccountPage(type, options = {}) {
+  return isReal()
+    ? real.fetchAccountPage(type, options)
+    : mock.fetchAccounts({ type: type === 'MERCHANT' ? 'merchant' : 'user', ...options })
+}
+
+export function setAccountStatus(type, id, status) {
+  return isReal() ? real.setAccountStatus(type, id, status) : Promise.resolve()
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders
