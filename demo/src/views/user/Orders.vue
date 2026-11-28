@@ -57,7 +57,8 @@
               <el-button size="small" type="primary" :loading="busyId === o.id" @click="onConfirm(o)">确认收货</el-button>
             </template>
             <template v-else-if="o.status === 3">
-              <el-button size="small" @click="openReview(o)">去评价</el-button>
+              <el-button v-if="hasUnreviewed(o)" size="small" @click="openReview(o)">去评价</el-button>
+              <el-button v-else size="small" disabled>已评价</el-button>
               <el-button size="small" type="primary" plain @click="onBuyAgain(o)">再次购买</el-button>
             </template>
             <template v-else-if="o.status === 5">
@@ -97,7 +98,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchOrders, fetchUserOrders, payOrder, cancelOrder, confirmOrder, isReal } from '../../api'
+import { fetchOrders, fetchUserOrders, payOrder, cancelOrder, confirmOrder, createReview, isReal } from '../../api'
 import { ORDER_STATUS, money } from '../../mock/config'
 import store from '../../store'
 
@@ -224,6 +225,12 @@ function openReview(o) {
   reviewVisible.value = true
 }
 
+/** 真实模式按明细的 reviewed 标记判断；模拟模式沿用原逻辑 */
+function hasUnreviewed(o) {
+  if (!isReal()) return true
+  return (o.items || []).some((it) => !it.reviewed)
+}
+
 async function submitReview() {
   if (!reviewForm.content.trim()) {
     ElMessage.warning('请填写评价内容')
@@ -231,14 +238,37 @@ async function submitReview() {
   }
   reviewSubmitting.value = true
   try {
-    await store.submitReview({
-      orderId: reviewingOrder.value.id,
-      productId: reviewingOrder.value.items[0].productId,
-      score: reviewForm.score,
-      content: reviewForm.content
-    })
-    reviewVisible.value = false
-    ElMessage.success('评价已提交，等待平台审核后展示')
+    if (isReal()) {
+      const target = (reviewingOrder.value.items || []).find((it) => !it.reviewed)
+      if (!target) {
+        ElMessage.info('该订单已全部评价')
+        reviewVisible.value = false
+        return
+      }
+      const res = await createReview({
+        orderItemId: target.id,
+        score: reviewForm.score,
+        content: reviewForm.content
+      })
+      reviewVisible.value = false
+      if (res.autoApproved) {
+        ElMessage.success('评价已提交并审核通过，现已展示在商品页')
+      } else {
+        ElMessage.warning(
+          `评价已提交，命中关键词「${res.hitKeywords.join('、')}」，需平台人工复核后展示`
+        )
+      }
+      reload()
+    } else {
+      await store.submitReview({
+        orderId: reviewingOrder.value.id,
+        productId: reviewingOrder.value.items[0].productId,
+        score: reviewForm.score,
+        content: reviewForm.content
+      })
+      reviewVisible.value = false
+      ElMessage.success('评价已提交，等待平台审核后展示')
+    }
   } catch (e) {
     ElMessage.error(e.message)
   } finally {

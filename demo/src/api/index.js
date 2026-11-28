@@ -142,6 +142,11 @@ export function setDefaultAddress(id) {
   return real.setDefaultAddress(id)
 }
 
+/** 已对接后端：评价提交（命中关键词转人工复核） */
+export function createReview(payload) {
+  return isReal() ? real.createReview(payload) : Promise.resolve({ autoApproved: true, hitKeywords: [] })
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders

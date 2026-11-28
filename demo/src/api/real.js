@@ -322,13 +322,15 @@ export function adaptOrder(o) {
     ...o,
     createdAt: formatTime(o.createdAt),
     items: (o.items || []).map((it) => ({
+      id: it.id,
       productId: it.productId,
       name: it.productName,
       emoji: pickEmoji({ name: it.productName }),
       spec: it.spec,
       price: it.price,
       quantity: it.quantity,
-      amount: it.amount
+      amount: it.amount,
+      reviewed: it.reviewed === 1
     }))
   }
 }
@@ -409,4 +411,19 @@ export async function deleteAddress(id) {
 
 export async function setDefaultAddress(id) {
   return request(`/user/addresses/${id}/default`, { method: 'PUT' })
+}
+
+/* ---------------- 评价 ---------------- */
+
+export async function createReview({ orderItemId, score, content }) {
+  const res = await request('/user/reviews', {
+    method: 'POST',
+    body: { orderItemId, score, content }
+  })
+  return {
+    review: res.review,
+    hitKeywords: res.hitKeywords || [],
+    // status=1 自动通过，0 待人工复核
+    autoApproved: res.review?.status === 1
+  }
 }
