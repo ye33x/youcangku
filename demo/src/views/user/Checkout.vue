@@ -17,7 +17,7 @@
     <div class="card">
       <div class="block-title">收货地址</div>
       <div class="addr-list">
-        <div v-for="a in store.state.addresses" :key="a.id" class="addr"
+        <div v-for="a in addresses" :key="a.id" class="addr"
           :class="{ active: selectedAddressId === a.id }" @click="selectedAddressId = a.id">
           <div class="addr-name">
             {{ a.receiver }}<span class="muted">{{ a.phone }}</span>
@@ -79,7 +79,7 @@ import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { products } from '../../mock/db'
 import { money } from '../../mock/config'
-import { createOrder, fetchCart, fetchProduct, isReal } from '../../api'
+import { createOrder, fetchCart, fetchProduct, fetchAddresses, isReal } from '../../api'
 import store from '../../store'
 
 const route = useRoute()
@@ -94,6 +94,19 @@ const createdOrderNo = ref('')
 const realItems = ref([])
 const buyNowItem = ref(null)
 const selectedAddressId = ref(store.state.addresses.find((a) => a.isDefault)?.id || store.state.addresses[0]?.id)
+const remoteAddresses = ref([])
+const addresses = computed(() => (real ? remoteAddresses.value : store.state.addresses))
+
+async function loadAddresses() {
+  if (!real) return
+  try {
+    remoteAddresses.value = await fetchAddresses()
+    const def = remoteAddresses.value.find((a) => a.isDefault) || remoteAddresses.value[0]
+    if (def) selectedAddressId.value = def.id
+  } catch (e) {
+    errorMsg.value = e.message
+  }
+}
 
 const items = computed(() => {
   if (route.query.buyNow) {
@@ -127,19 +140,17 @@ async function onSubmit() {
   }
   submitting.value = true
   try {
-    const address = store.state.addresses.find((a) => a.id === selectedAddressId.value)
+    const address = addresses.value.find((a) => a.id === selectedAddressId.value)
     const receiverAddr = address.region.join('') + address.detail
 
     if (real) {
-      // 真实下单：金额与库存由后端校验，前端只传商品与收货信息
+      // 真实下单：只传 addressId，收货信息与金额都由后端决定
       const payload = {
         fromCart: !route.query.buyNow,
         lines: route.query.buyNow
           ? [{ productId: Number(route.query.buyNow), quantity: Number(route.query.qty || 1) }]
           : [],
-        receiver: address.receiver,
-        receiverPhone: address.phone,
-        receiverAddr,
+        addressId: address.id,
         remark: remark.value
       }
       const orders = await createOrder(payload)
@@ -171,6 +182,7 @@ function goOrders() {
 
 onMounted(async () => {
   if (real) {
+    await loadAddresses()
     try {
       if (route.query.buyNow) {
         const p = await fetchProduct(Number(route.query.buyNow))

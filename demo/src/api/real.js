@@ -363,3 +363,50 @@ export async function fetchMerchantOrders({ status } = {}) {
 export async function shipOrder(id) {
   return request(`/merchant/orders/${id}/ship`, { method: 'PUT' })
 }
+
+/* ---------------- 收货地址 ---------------- */
+
+export function adaptAddress(a) {
+  return {
+    id: a.id,
+    receiver: a.receiver,
+    phone: a.phone,
+    region: [a.province, a.city, a.district],
+    detail: a.detail,
+    isDefault: a.isDefault === 1
+  }
+}
+
+function toAddressBody(payload) {
+  const region = payload.region || []
+  return {
+    receiver: payload.receiver,
+    phone: payload.phone,
+    province: region[0],
+    city: region[1],
+    district: region[2],
+    detail: payload.detail,
+    isDefault: !!payload.isDefault
+  }
+}
+
+export async function fetchAddresses() {
+  const list = await request('/user/addresses')
+  return list.map(adaptAddress)
+}
+
+export async function createAddress(payload) {
+  return adaptAddress(await request('/user/addresses', { method: 'POST', body: toAddressBody(payload) }))
+}
+
+export async function updateAddress(id, payload) {
+  return adaptAddress(await request(`/user/addresses/${id}`, { method: 'PUT', body: toAddressBody(payload) }))
+}
+
+export async function deleteAddress(id) {
+  return request(`/user/addresses/${id}`, { method: 'DELETE' })
+}
+
+export async function setDefaultAddress(id) {
+  return request(`/user/addresses/${id}/default`, { method: 'PUT' })
+}

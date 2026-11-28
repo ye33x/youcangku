@@ -24,7 +24,7 @@
 
       <el-tab-pane label="收货地址" name="address">
         <div class="addr-grid">
-          <div v-for="a in store.state.addresses" :key="a.id" class="card addr">
+          <div v-for="a in addresses" :key="a.id" class="card addr">
             <div class="addr-head">
               <b>{{ a.receiver }}</b>
               <span class="muted">{{ a.phone }}</span>
@@ -33,7 +33,7 @@
             <div class="addr-text">{{ a.region.join(' ') }} {{ a.detail }}</div>
             <div class="addr-ops">
               <el-button text size="small" @click="openEdit(a)">修改</el-button>
-              <el-button v-if="!a.isDefault" text size="small" @click="store.setDefaultAddress(a.id)">设为默认</el-button>
+              <el-button v-if="!a.isDefault" text size="small" @click="onSetDefault(a)">设为默认</el-button>
               <el-popconfirm title="确认删除该地址？" @confirm="onRemoveAddress(a)">
                 <template #reference><el-button text size="small" type="danger">删除</el-button></template>
               </el-popconfirm>
@@ -79,17 +79,35 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import ProductCard from '../../components/ProductCard.vue'
+import { fetchAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress, isReal } from '../../api'
 import { products } from '../../mock/db'
 import store from '../../store'
+
+const real = isReal()
+const remoteAddresses = ref([])
 
 const tab = ref('info')
 const saving = ref(false)
 const addrVisible = ref(false)
 const editingId = ref(null)
+
+/** 真实模式用后端地址，模拟模式用本地 store */
+const addresses = computed(() => (real ? remoteAddresses.value : store.state.addresses))
+
+async function loadAddresses() {
+  if (!real) return
+  try {
+    remoteAddresses.value = await fetchAddresses()
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+onMounted(loadAddresses)
 
 const profile = reactive({
   nickname: store.state.user?.nickname || '',
@@ -159,7 +177,7 @@ function openEdit(a) {
   addrVisible.value = true
 }
 
-function onSaveAddress() {
+async function onSaveAddress() {
   if (!addrForm.receiver || !addrForm.phone || !addrForm.detail) {
     ElMessage.warning('请填写收货人、手机号与详细地址')
     return
@@ -169,21 +187,51 @@ function onSaveAddress() {
     return
   }
   const payload = { ...addrForm, region: [...addrForm.region] }
-  if (editingId.value) {
-    store.updateAddress(editingId.value, payload)
-    ElMessage.success('地址已修改')
-  } else {
-    store.addAddress(payload)
-    ElMessage.success('地址已添加')
+  try {
+    if (real) {
+      if (editingId.value) await updateAddress(editingId.value, payload)
+      else await createAddress(payload)
+      await loadAddresses()
+    } else if (editingId.value) {
+      store.updateAddress(editingId.value, payload)
+    } else {
+      store.addAddress(payload)
+    }
+    ElMessage.success(editingId.value ? '地址已修改' : '地址已添加')
+    addrVisible.value = false
+    editingId.value = null
+    resetAddrForm()
+  } catch (e) {
+    ElMessage.error(e.message)
   }
-  addrVisible.value = false
-  editingId.value = null
-  resetAddrForm()
 }
 
-function onRemoveAddress(a) {
-  store.removeAddress(a.id)
-  ElMessage.success('地址已删除')
+async function onRemoveAddress(a) {
+  try {
+    if (real) {
+      await deleteAddress(a.id)
+      await loadAddresses()
+    } else {
+      store.removeAddress(a.id)
+    }
+    ElMessage.success('地址已删除')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function onSetDefault(a) {
+  try {
+    if (real) {
+      await setDefaultAddress(a.id)
+      await loadAddresses()
+    } else {
+      store.setDefaultAddress(a.id)
+    }
+    ElMessage.success('已设为默认地址')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 function onUnfav(p) {

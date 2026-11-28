@@ -3,10 +3,12 @@ package com.youguocang.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.youguocang.common.BizCode;
 import com.youguocang.common.BizException;
+import com.youguocang.entity.Address;
 import com.youguocang.entity.CartItem;
 import com.youguocang.entity.Order;
 import com.youguocang.entity.OrderItem;
 import com.youguocang.entity.Product;
+import com.youguocang.mapper.AddressMapper;
 import com.youguocang.mapper.CartItemMapper;
 import com.youguocang.mapper.OrderItemMapper;
 import com.youguocang.mapper.OrderMapper;
@@ -43,13 +45,16 @@ public class OrderService {
     private final OrderItemMapper orderItemMapper;
     private final CartItemMapper cartItemMapper;
     private final ProductMapper productMapper;
+    private final AddressMapper addressMapper;
 
     public OrderService(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
-                        CartItemMapper cartItemMapper, ProductMapper productMapper) {
+                        CartItemMapper cartItemMapper, ProductMapper productMapper,
+                        AddressMapper addressMapper) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartItemMapper = cartItemMapper;
         this.productMapper = productMapper;
+        this.addressMapper = addressMapper;
     }
 
     /** 下单请求中的一行 */
@@ -60,7 +65,6 @@ public class OrderService {
                                 String receiver, String receiverPhone, String receiverAddr,
                                 String remark, boolean fromCart) {
     }
-
     @Transactional
     public List<Order> create(Long userId, CreateRequest request) {
         List<Line> lines = request.lines();
@@ -80,8 +84,26 @@ public class OrderService {
         if (lines == null || lines.isEmpty()) {
             throw new BizException(BizCode.BAD_REQUEST, "没有可下单的商品");
         }
-        if (request.receiver() == null || request.receiverAddr() == null) {
-            throw new BizException(BizCode.BAD_REQUEST, "请选择收货地址");
+
+        // 优先使用 addressId（服务端查库，防篡改）；否则用请求里带的收货信息
+        String receiver;
+        String receiverPhone;
+        String receiverAddr;
+        if (request.addressId() != null) {
+            Address address = addressMapper.selectById(request.addressId());
+            if (address == null || !userId.equals(address.getUserId())) {
+                throw new BizException(BizCode.NOT_FOUND, "收货地址不存在");
+            }
+            receiver = address.getReceiver();
+            receiverPhone = address.getPhone();
+            receiverAddr = address.fullAddress();
+        } else {
+            if (request.receiver() == null || request.receiverAddr() == null) {
+                throw new BizException(BizCode.BAD_REQUEST, "请选择收货地址");
+            }
+            receiver = request.receiver();
+            receiverPhone = request.receiverPhone();
+            receiverAddr = request.receiverAddr();
         }
 
         // 1. 校验商品、按商家分组
@@ -117,9 +139,9 @@ public class OrderService {
             order.setStatus(Order.STATUS_UNPAID);
             order.setTotalAmount(total);
             order.setPayAmount(total);
-            order.setReceiver(request.receiver());
-            order.setReceiverPhone(request.receiverPhone());
-            order.setReceiverAddr(request.receiverAddr());
+            order.setReceiver(receiver);
+            order.setReceiverPhone(receiverPhone);
+            order.setReceiverAddr(receiverAddr);
             order.setRemark(request.remark());
             orderMapper.insert(order);
 

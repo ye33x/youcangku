@@ -121,6 +121,27 @@ export function shipOrder(id) {
   return isReal() ? real.shipOrder(id) : Promise.resolve()
 }
 
+/** 已对接后端：收货地址（mock 模式下由 store 本地维护） */
+export function fetchAddresses() {
+  return isReal() ? real.fetchAddresses() : Promise.resolve([])
+}
+
+export function createAddress(payload) {
+  return real.createAddress(payload)
+}
+
+export function updateAddress(id, payload) {
+  return real.updateAddress(id, payload)
+}
+
+export function deleteAddress(id) {
+  return real.deleteAddress(id)
+}
+
+export function setDefaultAddress(id) {
+  return real.setDefaultAddress(id)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders
