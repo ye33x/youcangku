@@ -31,7 +31,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchAfterSales } from '../../api'
+import { fetchAfterSales, fetchMerchantAfterSales, handleAfterSale, isReal } from '../../api'
 import { money } from '../../mock/config'
 import store from '../../store'
 
@@ -46,7 +46,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    list.value = await fetchAfterSales({ merchantId: store.state.user?.id || 1 })
+    list.value = isReal()
+      ? await fetchMerchantAfterSales()
+      : await fetchAfterSales({ merchantId: store.state.user?.id || 1 })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -62,7 +64,8 @@ async function handle(a, agree) {
       { type: agree ? 'info' : 'warning' }
     )
     busyId.value = a.id
-    await store.handleAfterSale(a.id, agree)
+    if (isReal()) await handleAfterSale(a.id, agree, agree ? '同意退款' : '不符合退款条件')
+    else await store.handleAfterSale(a.id, agree)
     ElMessage.success(agree ? '已同意，退款将在 1-3 个工作日到账' : '已拒绝，买家可申请平台介入')
     load()
   } catch (e) {

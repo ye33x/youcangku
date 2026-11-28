@@ -592,3 +592,62 @@ export async function fetchMerchantReviews({ status, page = 1, size = 50 } = {})
 export async function replyMerchantReview(id, content) {
   return request(`/merchant/reviews/${id}/reply`, { method: 'POST', body: { content } })
 }
+
+/* ---------------- 售后 ---------------- */
+
+const AFTER_SALE_STATUS_TEXT = {
+  0: '待商家处理',
+  1: '商家已同意',
+  2: '商家已拒绝',
+  3: '平台介入中',
+  4: '已完成',
+  5: '已撤销'
+}
+const AFTER_SALE_TYPE_TEXT = { 1: '取消订单', 2: '退款', 3: '退货退款' }
+
+function adaptAfterSale(a) {
+  return {
+    ...a,
+    statusCode: a.status,
+    typeCode: a.type,
+    status: AFTER_SALE_STATUS_TEXT[a.status] || String(a.status),
+    type: AFTER_SALE_TYPE_TEXT[a.type] || String(a.type),
+    amount: a.orderAmount,
+    createdAt: formatTime(a.createdAt)
+  }
+}
+
+export async function applyAfterSale(payload) {
+  return request('/user/after-sales', { method: 'POST', body: payload })
+}
+
+export async function fetchUserAfterSales() {
+  const list = await request('/user/after-sales')
+  return list.map(adaptAfterSale)
+}
+
+export async function cancelAfterSale(id) {
+  return request(`/user/after-sales/${id}/cancel`, { method: 'PUT' })
+}
+
+export async function escalateAfterSale(id, reason) {
+  return request(`/user/after-sales/${id}/escalate`, { method: 'PUT', body: { reason } })
+}
+
+export async function fetchMerchantAfterSales() {
+  const list = await request('/merchant/after-sales')
+  return list.map(adaptAfterSale)
+}
+
+export async function handleAfterSale(id, approve, remark) {
+  return request(`/merchant/after-sales/${id}/handle`, { method: 'PUT', body: { approve, remark } })
+}
+
+export async function fetchAdminAfterSales(status) {
+  const list = await request('/admin/after-sales', { params: { status } })
+  return list.map(adaptAfterSale)
+}
+
+export async function arbitrateAfterSale(id, supportBuyer, remark) {
+  return request(`/admin/after-sales/${id}/arbitrate`, { method: 'PUT', body: { supportBuyer, remark } })
+}

@@ -98,7 +98,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchOrders, fetchUserOrders, payOrder, cancelOrder, confirmOrder, createReview, isReal } from '../../api'
+import { fetchOrders, fetchUserOrders, payOrder, cancelOrder, confirmOrder, createReview, applyAfterSale, fetchUserAfterSales, escalateAfterSale, isReal } from '../../api'
 import { ORDER_STATUS, money } from '../../mock/config'
 import store from '../../store'
 
@@ -200,17 +200,63 @@ async function onCancel(o) {
 
 async function onAfterSale(o) {
   try {
-    await ElMessageBox.confirm('确认对该订单发起退货退款？发起后订单将进入「售后中」。', '申请售后', { type: 'warning' })
-    await store.applyAfterSale(o)
-    ElMessage.success('售后申请已提交，等待商家处理')
-    reload()
+    const { value } = await ElMessageBox.prompt('请填写售后原因（如：商品破损 / 少发漏发）', '申请售后', {
+      type: 'warning',
+      confirmButtonText: '提交申请',
+      cancelButtonText: '取消',
+      inputPlaceholder: '商品破损，希望退货退款',
+      inputValidator: (v) => (v && v.trim() ? true : '请填写申请原因')
+    })
+    if (isReal()) {
+      await applyAfterSale({ orderId: o.id, type: 3, reason: value })
+      ElMessage.success('售后申请已提交，等待商家处理')
+      reload()
+    } else {
+      await store.applyAfterSale(o)
+      ElMessage.success('售后申请已提交，等待商家处理')
+      reload()
+    }
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '操作失败')
   }
 }
 
-function onRemind() {
-  ElMessage.success('已提醒商家，请耐心等待')
+async function onRemind(o) {
+  if (!isReal()) {
+    ElMessage.success('已提醒商家，请耐心等待')
+    return
+  }
+  try {
+    const all = await fetchUserAfterSales()
+    const record = all.find((a) => a.orderId === o.id)
+    if (!record) {
+      ElMessage.info('该订单暂无售后记录')
+      return
+    }
+    const detail = [
+      `状态：${record.status}`,
+      `类型：${record.type}`,
+      `申请原因：${record.reason}`,
+      record.merchantRemark ? `商家意见：${record.merchantRemark}` : ''
+    ].filter(Boolean).join('\n')
+
+    if (record.statusCode === 2) {
+      await ElMessageBox.confirm(detail + '\n\n商家已拒绝，是否申请平台介入？', '售后进度', {
+        confirmButtonText: '申请平台介入',
+        cancelButtonText: '关闭',
+        type: 'warning'
+      })
+      const { value } = await ElMessageBox.prompt('请说明申诉理由', '申请平台介入', {
+        inputPlaceholder: '商品确实存在破损，希望平台核实'
+      })
+      await escalateAfterSale(record.id, value)
+      ElMessage.success('已提交平台介入申请')
+    } else {
+      await ElMessageBox.alert(detail, '售后进度', { confirmButtonText: '知道了' })
+    }
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || '操作失败')
+  }
 }
 
 function onBuyAgain(o) {

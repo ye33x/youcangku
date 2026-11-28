@@ -262,6 +262,40 @@ export function replyMerchantReview(id, content) {
   return real.replyMerchantReview(id, content)
 }
 
+/* ---------------- 售后 ---------------- */
+
+export function applyAfterSale(payload) {
+  return isReal() ? real.applyAfterSale(payload) : Promise.resolve()
+}
+
+export function fetchUserAfterSales() {
+  return isReal() ? real.fetchUserAfterSales() : Promise.resolve([])
+}
+
+export function cancelAfterSale(id) {
+  return real.cancelAfterSale(id)
+}
+
+export function escalateAfterSale(id, reason) {
+  return real.escalateAfterSale(id, reason)
+}
+
+export function fetchMerchantAfterSales() {
+  return isReal() ? real.fetchMerchantAfterSales() : mock.fetchAfterSales()
+}
+
+export function handleAfterSale(id, approve, remark) {
+  return real.handleAfterSale(id, approve, remark)
+}
+
+export function fetchAdminAfterSales(status) {
+  return isReal() ? real.fetchAdminAfterSales(status) : Promise.resolve([])
+}
+
+export function arbitrateAfterSale(id, supportBuyer, remark) {
+  return real.arbitrateAfterSale(id, supportBuyer, remark)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders

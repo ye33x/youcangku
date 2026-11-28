@@ -48,9 +48,10 @@
           </div>
 
           <div class="d-ops">
-            <el-button v-if="d.status !== '已解决'" size="small" type="primary" @click="openResolve(d)">
+            <el-button v-if="d.canArbitrate" size="small" type="primary" @click="openResolve(d)">
               平台介入裁定
             </el-button>
+            <span v-else-if="d.canArbitrate === false && d.status === '处理中'" class="muted small">等待商家处理</span>
             <span v-else class="muted small">已于 {{ d.resolvedAt }} 处理完成</span>
           </div>
         </div>
@@ -105,6 +106,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
 import { money } from '../../mock/config'
+import { fetchAdminAfterSales, arbitrateAfterSale, isReal } from '../../api'
 import { fetchDisputes, resolveDispute } from '../../mock/dispute'
 
 const status = ref('待平台介入')
@@ -116,13 +118,42 @@ const current = ref(null)
 const submitting = ref(false)
 const form = reactive({ decision: '支持买家', remark: '' })
 
+// 后端状态 → 页面的三档展示口径
+const BUCKET = (code) => {
+  if (code === 3) return '待平台介入'
+  if (code === 0 || code === 1) return '处理中'
+  return '已解决'
+}
+
 const statusType = (s) => (s === '待平台介入' ? 'warning' : s === '处理中' ? 'primary' : 'success')
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    list.value = await fetchDisputes({ status: status.value })
+    if (isReal()) {
+      const all = await fetchAdminAfterSales()
+      list.value = all
+        .map((a) => ({
+          id: a.id,
+          orderNo: a.orderNo,
+          productName: a.productName,
+          amount: a.orderAmount,
+          type: a.type,
+          status: BUCKET(a.statusCode),
+          canArbitrate: a.statusCode === 3,
+          resolution: a.adminRemark ? '平台已裁定' : '',
+          buyer: a.buyerName,
+          merchant: a.shopName,
+          buyerReason: a.reason,
+          merchantReply: a.merchantRemark || '—',
+          adminRemark: a.adminRemark,
+          resolvedAt: a.createdAt
+        }))
+        .filter((d) => !status.value || d.status === status.value)
+    } else {
+      list.value = await fetchDisputes({ status: status.value })
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -158,7 +189,11 @@ async function onSubmit() {
   }
   submitting.value = true
   try {
-    await resolveDispute(current.value.id, { decision: form.decision, remark: form.remark })
+    if (isReal()) {
+      await arbitrateAfterSale(current.value.id, form.decision === '支持买家', form.remark)
+    } else {
+      await resolveDispute(current.value.id, { decision: form.decision, remark: form.remark })
+    }
     dialog.value = false
     ElMessage.success(form.decision === '支持买家' ? '已裁定支持买家，退款将原路退回' : '已裁定支持商家，买家申请被驳回')
     load()
