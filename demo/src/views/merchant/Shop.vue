@@ -13,17 +13,19 @@
       </el-form>
 
       <el-alert type="info" :closable="false" title="说明"
-        description="该页面演示店铺资料的维护流程；真实项目中店铺信息审核通过后才会在前台展示。" show-icon />
+        description="店铺资料保存后立即生效，前台商品详情与订单页展示的店铺名取自这里。" show-icon />
     </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { merchants } from '../../mock/db'
+import { fetchMerchantShop, updateMerchantShop, isReal } from '../../api'
 import store from '../../store'
 
+const real = isReal()
 const current = merchants.find((m) => m.id === (store.state.user?.id || 1)) || merchants[0]
 const saving = ref(false)
 const form = reactive({
@@ -33,20 +35,50 @@ const form = reactive({
   opened: current.status === 1
 })
 
+async function load() {
+  if (!real) return
+  try {
+    const s = await fetchMerchantShop()
+    form.shopName = s.shopName
+    form.intro = s.intro
+    form.phone = s.contact
+    form.opened = s.status === 1
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
 async function onSave() {
   if (!form.shopName.trim()) {
     ElMessage.warning('店铺名称不能为空')
     return
   }
   saving.value = true
-    await new Promise((r) => setTimeout(r, 500))
-  current.shopName = form.shopName
-  current.intro = form.intro
-  current.phone = form.phone
-  current.status = form.opened ? 1 : 0
-  saving.value = false
-  ElMessage.success('店铺信息已保存')
+  try {
+    if (real) {
+      await updateMerchantShop({
+        shopName: form.shopName,
+        intro: form.intro,
+        contact: form.phone,
+        status: form.opened ? 1 : 0
+      })
+      await load()
+    } else {
+      await new Promise((r) => setTimeout(r, 500))
+      current.shopName = form.shopName
+      current.intro = form.intro
+      current.phone = form.phone
+      current.status = form.opened ? 1 : 0
+    }
+    ElMessage.success('店铺信息已保存')
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
 }
+
+onMounted(load)
 </script>
 
 <style scoped>

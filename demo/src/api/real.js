@@ -524,3 +524,35 @@ export async function fetchAccountPage(type, { keyword, page = 1, size = 10 } = 
 export async function setAccountStatus(type, id, status) {
   return request(`/admin/accounts/${type}/${id}/status`, { method: 'PUT', params: { status } })
 }
+
+/* ---------------- 管理端订单查询 ---------------- */
+
+export async function fetchAdminOrders({ status, keyword, page = 1, size = 10 } = {}) {
+  const res = await request('/admin/orders', { params: { status, keyword, page, size } })
+  return {
+    list: res.list.map((o) => ({
+      ...o,
+      createdAt: formatTime(o.createdAt),
+      items: (o.items || []).map((it) => ({ ...it }))
+    })),
+    total: res.total
+  }
+}
+
+/* ---------------- 商家店铺信息 ---------------- */
+
+export async function fetchMerchantShop() {
+  const s = await request('/merchant/shop')
+  return {
+    id: s.id,
+    shopName: s.shopName,
+    intro: s.intro || '',
+    contact: s.contact || '',
+    status: s.status
+  }
+}
+
+export async function updateMerchantShop(payload) {
+  const s = await request('/merchant/shop', { method: 'PUT', body: payload })
+  return { id: s.id, shopName: s.shopName, intro: s.intro || '', contact: s.contact || '', status: s.status }
+}

@@ -45,7 +45,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Odometer, Goods, List, RefreshLeft, ChatDotRound, Shop,
-  User, Menu, Bell, Document, ArrowDown, Setting
+  User, Menu, Bell, Document, ArrowDown, Setting, Warning
 } from '@element-plus/icons-vue'
 import store from '../store'
 import { uiState } from '../mock/config'
@@ -66,6 +66,7 @@ const adminMenus = [
   { path: '/admin/dashboard', label: '平台总览', icon: Odometer },
   { path: '/admin/accounts', label: '账号管理', icon: User },
   { path: '/admin/orders', label: '订单管理', icon: List },
+  { path: '/admin/disputes', label: '售后纠纷', icon: Warning },
   { path: '/admin/categories', label: '分类管理', icon: Menu },
   { path: '/admin/notices', label: '公告管理', icon: Bell },
   { path: '/admin/reviews', label: '评价审核', icon: ChatDotRound },

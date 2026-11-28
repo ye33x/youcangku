@@ -230,6 +230,20 @@ export function setAccountStatus(type, id, status) {
   return isReal() ? real.setAccountStatus(type, id, status) : Promise.resolve()
 }
 
+/** 已对接后端：管理端订单查询 */
+export function fetchAdminOrders(options = {}) {
+  return isReal() ? real.fetchAdminOrders(options) : Promise.resolve({ list: [], total: 0 })
+}
+
+/** 已对接后端：商家店铺信息 */
+export function fetchMerchantShop() {
+  return isReal() ? real.fetchMerchantShop() : Promise.resolve(null)
+}
+
+export function updateMerchantShop(payload) {
+  return real.updateMerchantShop(payload)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders
