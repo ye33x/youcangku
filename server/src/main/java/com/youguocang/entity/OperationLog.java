@@ -17,6 +17,7 @@ public class OperationLog {
 
     public static final int OPERATOR_ADMIN = 1;
     public static final int OPERATOR_MERCHANT = 2;
+    public static final int OPERATOR_USER = 3;
 
     @TableId(type = IdType.AUTO)
     private Long id;

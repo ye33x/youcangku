@@ -90,7 +90,7 @@ const EMOJI_BY_CATEGORY = {
 // 推荐接口不返回 categoryId，用名称兜底匹配图标
 const EMOJI_BY_NAME = [
   [/南瓜子/, '🎃'],
-  [/瓜子/, '🌻'],
+  [/葵花籽|瓜子/, '🌻'],
   [/葡萄干/, '🍇'],
   [/枣/, '🫘'],
   [/开心果/, '🥬'],
@@ -275,4 +275,91 @@ export async function fetchLogs({ action, operatorType, page = 1, size = 8 }) {
   const typeCode = operatorType === '管理员' ? 1 : operatorType === '商家' ? 2 : undefined
   const res = await request('/admin/logs', { params: { action, operatorType: typeCode, page, size } })
   return { list: res.list.map(adaptLog), total: res.total, page: res.page, size: res.size }
+}
+
+/* ---------------- 购物车 ---------------- */
+
+export async function fetchCart() {
+  const list = await request('/user/cart')
+  return list.map((i) => ({
+    id: i.id, // 购物车行 id，修改/删除要用
+    productId: i.productId,
+    name: i.productName,
+    mainImage: i.mainImage,
+    spec: i.spec,
+    price: i.price,
+    quantity: i.quantity,
+    checked: i.checked === 1,
+    stock: i.stock,
+    subtotal: i.subtotal,
+    emoji: pickEmoji({ name: i.productName })
+  }))
+}
+
+export async function addCartItem(productId, quantity = 1) {
+  return request('/user/cart', { method: 'POST', body: { productId, quantity } })
+}
+
+export async function updateCartItem(id, { quantity, checked }) {
+  const body = {}
+  if (quantity !== undefined) body.quantity = quantity
+  if (checked !== undefined) body.checked = checked ? 1 : 0
+  return request(`/user/cart/${id}`, { method: 'PUT', body })
+}
+
+export async function removeCartItem(id) {
+  return request(`/user/cart/${id}`, { method: 'DELETE' })
+}
+
+export async function fetchCheckoutPreview() {
+  return request('/user/cart/checkout-preview')
+}
+
+/* ---------------- 订单 ---------------- */
+
+export function adaptOrder(o) {
+  return {
+    ...o,
+    createdAt: formatTime(o.createdAt),
+    items: (o.items || []).map((it) => ({
+      productId: it.productId,
+      name: it.productName,
+      emoji: pickEmoji({ name: it.productName }),
+      spec: it.spec,
+      price: it.price,
+      quantity: it.quantity,
+      amount: it.amount
+    }))
+  }
+}
+
+export async function fetchUserOrders({ status } = {}) {
+  const res = await request('/user/orders', { params: { status } })
+  return { list: res.list.map(adaptOrder), total: res.total }
+}
+
+export async function createOrder(payload) {
+  const list = await request('/user/orders', { method: 'POST', body: payload })
+  return Array.isArray(list) ? list : [list]
+}
+
+export async function payOrder(id) {
+  return request(`/user/orders/${id}/pay`, { method: 'PUT' })
+}
+
+export async function cancelOrder(id, reason) {
+  return request(`/user/orders/${id}/cancel`, { method: 'PUT', body: { reason } })
+}
+
+export async function confirmOrder(id) {
+  return request(`/user/orders/${id}/confirm`, { method: 'PUT' })
+}
+
+export async function fetchMerchantOrders({ status } = {}) {
+  const res = await request('/merchant/orders', { params: { status } })
+  return { list: res.list.map(adaptOrder), total: res.total }
+}
+
+export async function shipOrder(id) {
+  return request(`/merchant/orders/${id}/ship`, { method: 'PUT' })
 }

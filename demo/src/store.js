@@ -8,6 +8,7 @@ import { demoConfig, fakeRequest, sleep } from './mock/config'
 import { autoAudit } from './mock/keywords'
 import { isReal } from './api/mode'
 import { login as realLogin } from './api/real'
+import { fetchCart, addCartItem } from './api'
 
 const ADMIN = { id: 1, username: 'admin', nickname: '平台管理员' }
 
@@ -106,7 +107,26 @@ export const store = {
   },
 
   // ---------------- 购物车 ----------------
-  addToCart(productId, quantity = 1) {
+  async refreshCart() {
+    if (!isReal()) return
+    try {
+      const list = await fetchCart()
+      state.cart = list.map((i) => ({ productId: i.productId, quantity: i.quantity, checked: i.checked }))
+    } catch (e) {
+      console.warn('[cart] 同步失败', e.message)
+    }
+  },
+
+  async addToCart(productId, quantity = 1) {
+    if (isReal()) {
+      try {
+        await addCartItem(productId, quantity)
+        await this.refreshCart()
+      } catch (e) {
+        console.warn('[cart] 加购失败', e.message)
+      }
+      return
+    }
     const exist = state.cart.find((c) => c.productId === productId)
     if (exist) exist.quantity += quantity
     else state.cart.push({ productId, quantity, checked: true })

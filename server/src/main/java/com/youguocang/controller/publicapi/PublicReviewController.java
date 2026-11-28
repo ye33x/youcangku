@@ -6,6 +6,7 @@ import com.youguocang.common.ApiResult;
 import com.youguocang.common.PageResult;
 import com.youguocang.entity.Review;
 import com.youguocang.mapper.ReviewMapper;
+import com.youguocang.service.ReviewViewEnricher;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicReviewController {
 
     private final ReviewMapper reviewMapper;
+    private final ReviewViewEnricher reviewViewEnricher;
 
-    public PublicReviewController(ReviewMapper reviewMapper) {
+    public PublicReviewController(ReviewMapper reviewMapper, ReviewViewEnricher reviewViewEnricher) {
         this.reviewMapper = reviewMapper;
+        this.reviewViewEnricher = reviewViewEnricher;
     }
 
     @GetMapping
@@ -33,6 +36,7 @@ public class PublicReviewController {
                 .eq(Review::getStatus, Review.STATUS_APPROVED)
                 .orderByDesc(Review::getCreatedAt);
         Page<Review> result = reviewMapper.selectPage(new Page<>(page, size), wrapper);
+        reviewViewEnricher.enrich(result.getRecords());
         return ApiResult.ok(PageResult.of(result.getRecords(), result.getTotal(), page, size));
     }
 }

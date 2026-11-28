@@ -97,7 +97,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchOrders } from '../../api'
+import { fetchOrders, fetchUserOrders, payOrder, cancelOrder, confirmOrder, isReal } from '../../api'
 import { ORDER_STATUS, money } from '../../mock/config'
 import store from '../../store'
 
@@ -130,13 +130,24 @@ async function reload() {
   loading.value = true
   error.value = ''
   try {
-    const res = await fetchOrders({
-      userId: store.state.user?.id || 1,
-      status: activeTab.value === 'all' ? null : activeTab.value,
-      page: page.value, size
-    })
-    list.value = res.list
-    total.value = res.total
+    if (isReal()) {
+      // 后端一次返回全部，前端做分页
+      const res = await fetchUserOrders({
+        status: activeTab.value === 'all' ? null : Number(activeTab.value)
+      })
+      const all = res.list
+      total.value = all.length
+      const start = (page.value - 1) * size
+      list.value = all.slice(start, start + size)
+    } else {
+      const res = await fetchOrders({
+        userId: store.state.user?.id || 1,
+        status: activeTab.value === 'all' ? null : activeTab.value,
+        page: page.value, size
+      })
+      list.value = res.list
+      total.value = res.total
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -147,7 +158,8 @@ async function reload() {
 async function onPay(o) {
   busyId.value = o.id
   try {
-    await store.payOrder(o.id)
+    if (isReal()) await payOrder(o.id)
+    else await store.payOrder(o.id)
     ElMessage.success('支付成功，等待商家发货')
     reload()
   } catch (e) {
@@ -160,7 +172,8 @@ async function onPay(o) {
 async function onConfirm(o) {
   busyId.value = o.id
   try {
-    await store.confirmReceive(o.id)
+    if (isReal()) await confirmOrder(o.id)
+    else await store.confirmReceive(o.id)
     ElMessage.success('已确认收货，欢迎评价')
     reload()
   } catch (e) {
@@ -175,7 +188,8 @@ async function onCancel(o) {
     const { value } = await ElMessageBox.prompt('请输入取消原因（选填）', '取消订单', {
       confirmButtonText: '确认取消', cancelButtonText: '再想想', inputPlaceholder: '如：不想要了 / 地址填错了'
     })
-    await store.cancelOrder(o.id, value)
+    if (isReal()) await cancelOrder(o.id, value)
+    else await store.cancelOrder(o.id, value)
     ElMessage.success('订单已取消')
     reload()
   } catch (e) {

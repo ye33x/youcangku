@@ -79,24 +79,30 @@ import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { products } from '../../mock/db'
 import { money } from '../../mock/config'
+import { createOrder, fetchCart, fetchProduct, isReal } from '../../api'
 import store from '../../store'
 
 const route = useRoute()
 const router = useRouter()
+const real = isReal()
 
 const remark = ref('')
 const submitting = ref(false)
 const errorMsg = ref('')
 const successVisible = ref(false)
 const createdOrderNo = ref('')
+const realItems = ref([])
+const buyNowItem = ref(null)
 const selectedAddressId = ref(store.state.addresses.find((a) => a.isDefault)?.id || store.state.addresses[0]?.id)
 
 const items = computed(() => {
   if (route.query.buyNow) {
+    if (real) return buyNowItem.value ? [buyNowItem.value] : []
     const p = products.find((x) => x.id === Number(route.query.buyNow))
     const qty = Number(route.query.qty || 1)
     return p ? [{ productId: p.id, name: p.name, emoji: p.emoji, spec: p.spec, price: p.price, quantity: qty, merchantId: p.merchantId }] : []
   }
+  if (real) return realItems.value
   return store.state.cart
     .filter((c) => c.checked)
     .map((c) => {
@@ -122,8 +128,27 @@ async function onSubmit() {
   submitting.value = true
   try {
     const address = store.state.addresses.find((a) => a.id === selectedAddressId.value)
-    const order = await store.createOrder({ items: items.value, address, remark: remark.value })
-    createdOrderNo.value = order.orderNo
+    const receiverAddr = address.region.join('') + address.detail
+
+    if (real) {
+      // 真实下单：金额与库存由后端校验，前端只传商品与收货信息
+      const payload = {
+        fromCart: !route.query.buyNow,
+        lines: route.query.buyNow
+          ? [{ productId: Number(route.query.buyNow), quantity: Number(route.query.qty || 1) }]
+          : [],
+        receiver: address.receiver,
+        receiverPhone: address.phone,
+        receiverAddr,
+        remark: remark.value
+      }
+      const orders = await createOrder(payload)
+      createdOrderNo.value = orders[0]?.orderNo || ''
+      store.refreshCart()
+    } else {
+      const order = await store.createOrder({ items: items.value, address, remark: remark.value })
+      createdOrderNo.value = order.orderNo
+    }
     successVisible.value = true
   } catch (e) {
     errorMsg.value = e.message
@@ -144,7 +169,36 @@ function goOrders() {
   router.push('/user/orders')
 }
 
-onMounted(() => {
+onMounted(async () => {
+  if (real) {
+    try {
+      if (route.query.buyNow) {
+        const p = await fetchProduct(Number(route.query.buyNow))
+        buyNowItem.value = {
+          productId: p.id,
+          name: p.name,
+          emoji: p.emoji,
+          spec: p.spec,
+          price: p.price,
+          quantity: Number(route.query.qty || 1)
+        }
+      } else {
+        const cart = await fetchCart()
+        realItems.value = cart
+          .filter((i) => i.checked)
+          .map((i) => ({
+            productId: i.productId,
+            name: i.name,
+            emoji: i.emoji,
+            spec: i.spec,
+            price: i.price,
+            quantity: i.quantity
+          }))
+      }
+    } catch (e) {
+      errorMsg.value = e.message
+    }
+  }
   if (items.value.length === 0) ElMessage.warning('没有待结算的商品，请先加入购物车')
 })
 </script>

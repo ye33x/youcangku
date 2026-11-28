@@ -86,7 +86,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchOrders } from '../../api'
+import { fetchOrders, fetchMerchantOrders, shipOrder, isReal } from '../../api'
 import { ORDER_STATUS, money } from '../../mock/config'
 import store from '../../store'
 
@@ -103,13 +103,19 @@ async function reload() {
   loading.value = true
   error.value = ''
   try {
-    const res = await fetchOrders({
-      merchantId: store.state.user?.id || 1,
-      status: status.value === '' ? null : status.value,
-      size: 20
-    })
-    list.value = res.list
-    total.value = res.total
+    if (isReal()) {
+      const res = await fetchMerchantOrders({ status: status.value === '' ? null : Number(status.value) })
+      list.value = res.list
+      total.value = res.total
+    } else {
+      const res = await fetchOrders({
+        merchantId: store.state.user?.id || 1,
+        status: status.value === '' ? null : status.value,
+        size: 20
+      })
+      list.value = res.list
+      total.value = res.total
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -131,7 +137,8 @@ async function onShip(row) {
   try {
     await ElMessageBox.confirm('确认已发出该订单商品？', '订单发货', { type: 'info' })
     busyId.value = row.id
-    await store.shipOrder(row.id)
+    if (isReal()) await shipOrder(row.id)
+    else await store.shipOrder(row.id)
     ElMessage.success('发货成功，等待买家确认收货')
     reload()
   } catch (e) {

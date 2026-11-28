@@ -12,6 +12,7 @@ import com.youguocang.mapper.ReviewMapper;
 import com.youguocang.mapper.ReviewReplyMapper;
 import com.youguocang.security.UserContext;
 import com.youguocang.service.OperationLogService;
+import com.youguocang.service.ReviewViewEnricher;
 import java.time.LocalDateTime;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,12 +35,15 @@ public class AdminReviewController {
     private final ReviewMapper reviewMapper;
     private final ReviewReplyMapper reviewReplyMapper;
     private final OperationLogService operationLogService;
+    private final ReviewViewEnricher reviewViewEnricher;
 
     public AdminReviewController(ReviewMapper reviewMapper, ReviewReplyMapper reviewReplyMapper,
-                                 OperationLogService operationLogService) {
+                                 OperationLogService operationLogService,
+                                 ReviewViewEnricher reviewViewEnricher) {
         this.reviewMapper = reviewMapper;
         this.reviewReplyMapper = reviewReplyMapper;
         this.operationLogService = operationLogService;
+        this.reviewViewEnricher = reviewViewEnricher;
     }
 
     /** 评价列表，status 不传则全部。 */
@@ -54,6 +58,7 @@ public class AdminReviewController {
             wrapper.eq(Review::getStatus, status);
         }
         Page<Review> result = reviewMapper.selectPage(new Page<>(page, size), wrapper);
+        reviewViewEnricher.enrich(result.getRecords());
         return ApiResult.ok(PageResult.of(result.getRecords(), result.getTotal(), page, size));
     }
 

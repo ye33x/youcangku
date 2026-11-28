@@ -1,6 +1,7 @@
 package com.youguocang.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
@@ -35,4 +36,12 @@ public class Review {
     private LocalDateTime auditedAt;
     private LocalDateTime createdAt;
     private Integer deleted;
+
+    // ---- 以下为展示用字段，不落库，由 ReviewViewEnricher 填充 ----
+
+    @TableField(exist = false)
+    private String userName;
+
+    @TableField(exist = false)
+    private String productName;
 }

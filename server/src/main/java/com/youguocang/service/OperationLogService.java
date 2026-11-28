@@ -33,8 +33,11 @@ public class OperationLogService {
             LoginUser loginUser = UserContext.get();
             OperationLog entity = new OperationLog();
             if (loginUser != null) {
-                entity.setOperatorType(loginUser.getRole().getCode() == 3
-                        ? OperationLog.OPERATOR_ADMIN : OperationLog.OPERATOR_MERCHANT);
+                entity.setOperatorType(switch (loginUser.getRole()) {
+                    case ADMIN -> OperationLog.OPERATOR_ADMIN;
+                    case MERCHANT -> OperationLog.OPERATOR_MERCHANT;
+                    case USER -> OperationLog.OPERATOR_USER;
+                });
                 entity.setOperatorId(loginUser.getId());
                 entity.setOperatorName(loginUser.getName());
             } else {

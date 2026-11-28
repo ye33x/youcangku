@@ -49,7 +49,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Search, ShoppingCart, ArrowDown, Setting } from '@element-plus/icons-vue'
@@ -59,6 +59,11 @@ import { apiMode } from '../api'
 
 const router = useRouter()
 const keyword = ref('')
+
+// 真实模式下同步购物车数量，保证顶部角标准确
+onMounted(() => {
+  if (apiMode.value === 'real' && store.state.token) store.refreshCart()
+})
 
 function onSearch() {
   router.push({ path: '/user/products', query: { keyword: keyword.value } })

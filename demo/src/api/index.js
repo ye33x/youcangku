@@ -71,6 +71,56 @@ export function saveProduct(payload) {
   return isReal() ? real.saveProduct(payload) : Promise.resolve()
 }
 
+/** 已对接后端：购物车（mock 模式下由 store 本地维护） */
+export function fetchCart() {
+  return isReal() ? real.fetchCart() : Promise.resolve([])
+}
+
+export function addCartItem(productId, quantity = 1) {
+  return isReal() ? real.addCartItem(productId, quantity) : Promise.resolve()
+}
+
+export function updateCartItem(id, payload) {
+  return isReal() ? real.updateCartItem(id, payload) : Promise.resolve()
+}
+
+export function removeCartItem(id) {
+  return isReal() ? real.removeCartItem(id) : Promise.resolve()
+}
+
+export function fetchCheckoutPreview() {
+  return isReal() ? real.fetchCheckoutPreview() : Promise.resolve(0)
+}
+
+/** 已对接后端：订单 */
+export function fetchUserOrders(options = {}) {
+  return isReal() ? real.fetchUserOrders(options) : mock.fetchOrders({ userId: 1, ...options })
+}
+
+export function createOrder(payload) {
+  return isReal() ? real.createOrder(payload) : Promise.resolve([])
+}
+
+export function payOrder(id) {
+  return isReal() ? real.payOrder(id) : Promise.resolve()
+}
+
+export function cancelOrder(id, reason) {
+  return isReal() ? real.cancelOrder(id, reason) : Promise.resolve()
+}
+
+export function confirmOrder(id) {
+  return isReal() ? real.confirmOrder(id) : Promise.resolve()
+}
+
+export function fetchMerchantOrders(options = {}) {
+  return isReal() ? real.fetchMerchantOrders(options) : mock.fetchOrders({ merchantId: 1, ...options })
+}
+
+export function shipOrder(id) {
+  return isReal() ? real.shipOrder(id) : Promise.resolve()
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders
