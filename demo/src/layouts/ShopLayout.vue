@@ -60,9 +60,12 @@ import { apiMode } from '../api'
 const router = useRouter()
 const keyword = ref('')
 
-// 真实模式下同步购物车数量，保证顶部角标准确
+// 真实模式下同步购物车数量与收藏，保证顶部角标与个人中心一致
 onMounted(() => {
-  if (apiMode.value === 'real' && store.state.token) store.refreshCart()
+  if (apiMode.value === 'real' && store.state.token) {
+    store.refreshCart()
+    store.refreshFavorites()
+  }
 })
 
 function onSearch() {

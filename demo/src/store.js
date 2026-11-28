@@ -8,7 +8,7 @@ import { demoConfig, fakeRequest, sleep } from './mock/config'
 import { autoAudit } from './mock/keywords'
 import { isReal } from './api/mode'
 import { login as realLogin } from './api/real'
-import { fetchCart, addCartItem } from './api'
+import { fetchCart, addCartItem, fetchFavorites, addFavorite, removeFavorite } from './api'
 
 const ADMIN = { id: 1, username: 'admin', nickname: '平台管理员' }
 
@@ -18,6 +18,8 @@ const state = reactive({
   user: JSON.parse(sessionStorage.getItem('ygc-user') || 'null'),
   cart: shoppingCart.map((c) => ({ ...c })),
   favorites: [3, 7],
+  /** 真实模式下收藏的商品对象（含名称/价格等，供个人中心渲染） */
+  favoriteProducts: [],
   addresses: seedAddresses.map((a) => ({ ...a })),
   notifications: seedNotifications.map((n) => ({ ...n })),
   lastOrderId: null
@@ -152,7 +154,29 @@ export const store = {
   },
 
   // ---------------- 收藏 ----------------
-  toggleFavorite(productId) {
+  /** 真实模式下从后端拉收藏，同步 ids 与商品列表 */
+  async refreshFavorites() {
+    if (!isReal()) return
+    try {
+      const list = await fetchFavorites()
+      state.favoriteProducts = list
+      state.favorites = list.map((p) => p.id)
+    } catch (e) {
+      console.warn('[favorite] 同步失败', e.message)
+    }
+  },
+
+  async toggleFavorite(productId) {
+    if (isReal()) {
+      try {
+        if (state.favorites.includes(productId)) await removeFavorite(productId)
+        else await addFavorite(productId)
+        await this.refreshFavorites()
+      } catch (e) {
+        console.warn('[favorite] 操作失败', e.message)
+      }
+      return
+    }
     const idx = state.favorites.indexOf(productId)
     if (idx >= 0) state.favorites.splice(idx, 1)
     else state.favorites.push(productId)

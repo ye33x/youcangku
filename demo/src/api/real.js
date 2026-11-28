@@ -673,3 +673,28 @@ export async function fetchAdminAfterSales(status) {
 export async function arbitrateAfterSale(id, supportBuyer, remark) {
   return request(`/admin/after-sales/${id}/arbitrate`, { method: 'PUT', body: { supportBuyer, remark } })
 }
+
+/* ---------------- 收藏 ---------------- */
+
+export async function fetchFavorites() {
+  const list = await request('/user/favorites')
+  return list.map(adaptProduct)
+}
+
+export async function fetchFavoriteIds() {
+  return request('/user/favorites/ids')
+}
+
+export async function addFavorite(productId) {
+  return request(`/user/favorites/${productId}`, { method: 'POST' })
+}
+
+export async function removeFavorite(productId) {
+  return request(`/user/favorites/${productId}`, { method: 'DELETE' })
+}
+
+/* ---------------- 平台总览统计 ---------------- */
+
+export async function fetchAdminStats() {
+  return request('/admin/stats')
+}

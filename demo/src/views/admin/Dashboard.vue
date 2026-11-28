@@ -14,13 +14,16 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">在架商品</div>
-          <div class="stat-value">{{ stats.productCount }}</div>
-          <div class="stat-hint">含已下架</div>
+          <div class="stat-value">{{ real ? stats.onSaleCount : stats.productCount }}</div>
+          <div class="stat-hint">{{ real ? `共 ${stats.productCount} 件（含下架）` : '含已下架' }}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">待审核评价</div>
+          <div class="stat-label">待处理事项</div>
           <div class="stat-value warn">{{ stats.pendingAudit }}</div>
-          <div class="stat-hint"><el-link type="primary" :underline="false" @click="$router.push('/admin/reviews')">去审核</el-link></div>
+          <div class="stat-hint">
+            <span v-if="real">评价 {{ stats.pendingReview }} · 回复 {{ stats.pendingReply }} · 售后 {{ stats.pendingAfterSale }}</span>
+            <el-link v-else type="primary" :underline="false" @click="$router.push('/admin/reviews')">去审核</el-link>
+          </div>
         </div>
       </div>
 
@@ -52,8 +55,9 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchLogs, fetchStats } from '../../api'
+import { fetchLogs, fetchStats, fetchAdminStats, isReal } from '../../api'
 
+const real = isReal()
 const loading = ref(false)
 const error = ref('')
 const stats = ref({ merchantCount: 0, userCount: 0, productCount: 0, pendingAudit: 0, categoryStats: [] })
@@ -66,7 +70,25 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    stats.value = await fetchStats('admin')
+    if (real) {
+      const s = await fetchAdminStats()
+      stats.value = {
+        merchantCount: s.merchantCount,
+        userCount: s.userCount,
+        productCount: s.productCount,
+        onSaleCount: s.onSaleCount,
+        pendingAudit: s.pendingReview + s.pendingReply + s.pendingAfterSale,
+        pendingReview: s.pendingReview,
+        pendingReply: s.pendingReply,
+        pendingAfterSale: s.pendingAfterSale,
+        todayOrders: s.todayOrders,
+        todaySales: s.todaySales,
+        totalSales: s.totalSales,
+        categoryStats: (s.categoryStats || []).map((c) => ({ name: c.name, value: Number(c.value) }))
+      }
+    } else {
+      stats.value = await fetchStats('admin')
+    }
     const res = await fetchLogs({ size: 6 })
     recentLogs.value = res.list
   } catch (e) {

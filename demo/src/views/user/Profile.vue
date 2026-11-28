@@ -130,7 +130,9 @@ const regionOptions = [
   ] }
 ]
 
-const favProducts = computed(() => products.filter((p) => store.state.favorites.includes(p.id)))
+const favProducts = computed(() =>
+  real ? store.state.favoriteProducts : products.filter((p) => store.state.favorites.includes(p.id))
+)
 
 async function onSave() {
   if (!profile.nickname.trim()) {

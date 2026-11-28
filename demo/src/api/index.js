@@ -296,6 +296,28 @@ export function arbitrateAfterSale(id, supportBuyer, remark) {
   return real.arbitrateAfterSale(id, supportBuyer, remark)
 }
 
+/** 已对接后端：收藏 */
+export function fetchFavorites() {
+  return isReal() ? real.fetchFavorites() : Promise.resolve([])
+}
+
+export function fetchFavoriteIds() {
+  return isReal() ? real.fetchFavoriteIds() : Promise.resolve([])
+}
+
+export function addFavorite(productId) {
+  return real.addFavorite(productId)
+}
+
+export function removeFavorite(productId) {
+  return real.removeFavorite(productId)
+}
+
+/** 已对接后端：平台总览统计 */
+export function fetchAdminStats() {
+  return isReal() ? real.fetchAdminStats() : Promise.resolve(null)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders

@@ -128,9 +128,10 @@ function onBuyNow() {
   router.push(`/user/checkout?buyNow=${product.value.id}&qty=${quantity.value}`)
 }
 
-function onFavorite() {
-  store.toggleFavorite(product.value.id)
-  ElMessage.success(isFav.value ? '已收藏' : '已取消收藏')
+async function onFavorite() {
+  const wasFav = isFav.value
+  await store.toggleFavorite(product.value.id)
+  ElMessage.success(wasFav ? '已取消收藏' : '已收藏')
 }
 
 watch(() => route.params.id, load)
