@@ -6,6 +6,8 @@ import {
 } from './mock/db'
 import { demoConfig, fakeRequest, sleep } from './mock/config'
 import { autoAudit } from './mock/keywords'
+import { isReal } from './api/mode'
+import { login as realLogin } from './api/real'
 
 const ADMIN = { id: 1, username: 'admin', nickname: '平台管理员' }
 
@@ -44,6 +46,23 @@ export const store = {
 
   async login(role, account, password) {
     if (!account || !password) throw new Error('请输入账号和密码')
+
+    // 真实接口模式：走后端 JWT 登录
+    if (isReal()) {
+      const data = await realLogin({ account, password, role })
+      state.user = {
+        id: data.id,
+        username: account,
+        nickname: data.name,
+        phone: '',
+        roleLabel: data.roleLabel
+      }
+      state.role = data.role
+      state.token = data.token
+      persist()
+      return state.user
+    }
+
     await fakeRequest([], { allowEmpty: false, label: '登录' })
     if (password !== '123456') throw new Error('账号或密码错误（演示密码为 123456）')
 

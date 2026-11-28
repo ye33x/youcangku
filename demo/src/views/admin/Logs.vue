@@ -41,7 +41,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchLogs } from '../../mock/api'
+import { fetchLogs } from '../../api'
 
 const operatorType = ref('')
 const action = ref('')

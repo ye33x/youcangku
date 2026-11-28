@@ -89,7 +89,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchReviews } from '../../mock/api'
+import { fetchAdminReviews as fetchReviews, auditReview, isReal } from '../../api'
 import { AUDIT_STATUS } from '../../mock/config'
 import { keywords, addKeyword, removeKeyword, toggleKeyword } from '../../mock/keywords'
 import store from '../../store'
@@ -139,7 +139,11 @@ function onCheckAll(checked) {
 
 async function doAudit(ids, approve, remark) {
   for (const id of ids) {
-    await store.auditReview(id, approve, remark)
+    if (isReal()) {
+      await auditReview(id, approve, remark)
+    } else {
+      await store.auditReview(id, approve, remark)
+    }
   }
 }
 

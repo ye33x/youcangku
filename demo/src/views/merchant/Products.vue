@@ -66,7 +66,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchProducts } from '../../mock/api'
+import { fetchMerchantProducts as fetchProducts, toggleShelf, isReal } from '../../api'
 import { money } from '../../mock/config'
 import store from '../../store'
 
@@ -101,16 +101,30 @@ async function reload() {
   }
 }
 
-function onToggle(row) {
-  if (row.stock <= 0 && row.status === 0) {
+async function onToggle(row) {
+  const next = row.status === 1 ? 0 : 1
+  if (next === 1 && (row.stock ?? 0) <= 0) {
     ElMessage.warning('库存为 0，无法上架')
     return
   }
-  store.toggleProductStatus(row.id)
-  ElMessage.success(row.status === 1 ? '已上架' : '已下架')
+  try {
+    if (isReal()) {
+      await toggleShelf(row.id, next)
+      await reload()
+    } else {
+      store.toggleProductStatus(row.id)
+    }
+    ElMessage.success(next === 1 ? '已上架' : '已下架')
+  } catch (e) {
+    ElMessage.error(e.message || '操作失败')
+  }
 }
 
 function onDelete(row) {
+  if (isReal()) {
+    ElMessage.warning('后端已提供 DELETE 接口，但 MVP 暂未接删除按钮，避免误删')
+    return
+  }
   row.status = 0
   ElMessage.success('已删除（演示环境软删除）')
 }

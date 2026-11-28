@@ -52,7 +52,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchLogs, fetchStats } from '../../mock/api'
+import { fetchLogs, fetchStats } from '../../api'
 
 const loading = ref(false)
 const error = ref('')

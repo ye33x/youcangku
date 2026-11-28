@@ -20,10 +20,10 @@
     <div class="section-title">
       <h3>猜你喜欢</h3>
       <div class="row-gap" style="align-items: center">
-        <el-tag :type="coldStart ? 'info' : 'success'" size="small">
-          {{ coldStart ? '冷启动 · 热门兜底' : '基于物品的协同过滤' }}
+        <el-tag :type="real ? 'success' : coldStart ? 'info' : 'success'" size="small">
+          {{ real ? strategyLabel : coldStart ? '冷启动 · 热门兜底' : '基于物品的协同过滤' }}
         </el-tag>
-        <el-switch v-model="coldStart" size="small" active-text="模拟新用户" @change="loadRecommend" />
+        <el-switch v-if="!real" v-model="coldStart" size="small" active-text="模拟新用户" @change="loadRecommend" />
       </div>
     </div>
 
@@ -69,15 +69,17 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
 import ProductCard from '../../components/ProductCard.vue'
-import { fetchRecommend, fetchProducts } from '../../mock/api'
+import { fetchRecommend, fetchProducts, isReal } from '../../api'
 import { money } from '../../mock/config'
 import store from '../../store'
 
+const real = isReal()
 const loading = ref(false)
 const error = ref('')
 const recList = ref([])
 const hotList = ref([])
 const coldStart = ref(false)
+const strategyLabel = ref('后端推荐策略')
 
 const cats = [
   { id: 1, name: '坚果炒货', icon: '🌰' },
@@ -91,6 +93,8 @@ async function loadRecommend() {
   error.value = ''
   try {
     recList.value = await fetchRecommend({ hasBehavior: !coldStart.value, limit: 8 })
+    const first = recList.value[0]
+    if (first?.strategyLabel) strategyLabel.value = first.strategyLabel
   } catch (e) {
     error.value = e.message
   } finally {

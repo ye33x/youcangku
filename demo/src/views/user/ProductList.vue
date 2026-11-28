@@ -67,7 +67,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
 import ProductCard from '../../components/ProductCard.vue'
-import { fetchCategories, fetchProducts } from '../../mock/api'
+import { fetchCategories, fetchProducts } from '../../api'
 import store from '../../store'
 
 const route = useRoute()

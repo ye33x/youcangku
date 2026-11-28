@@ -81,7 +81,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchStats } from '../../mock/api'
+import { fetchStats } from '../../api'
 import { money } from '../../mock/config'
 import { products } from '../../mock/db'
 import store from '../../store'

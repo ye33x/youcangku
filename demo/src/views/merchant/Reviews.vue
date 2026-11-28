@@ -43,7 +43,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchReviews } from '../../mock/api'
+import { fetchReviews } from '../../api'
 import { AUDIT_STATUS } from '../../mock/config'
 import store from '../../store'
 

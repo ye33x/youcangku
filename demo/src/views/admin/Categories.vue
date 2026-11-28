@@ -53,7 +53,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchCategories } from '../../mock/api'
+import { fetchCategories } from '../../api'
 import { categories, products } from '../../mock/db'
 import store from '../../store'
 

@@ -31,7 +31,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchAfterSales } from '../../mock/api'
+import { fetchAfterSales } from '../../api'
 import { money } from '../../mock/config'
 import store from '../../store'
 

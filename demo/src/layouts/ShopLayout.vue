@@ -42,7 +42,7 @@
     <main class="shop-main"><router-view /></main>
 
     <footer class="shop-footer">
-      <div>优果仓 · 界面演示 Demo（纯前端 / 模拟数据）</div>
+      <div>优果仓 · 界面演示 Demo（{{ apiMode === "real" ? "对接后端 localhost:8080" : "纯前端 / 模拟数据" }}）</div>
       <div class="muted">用于评估界面布局与操作流程，不含真实业务逻辑</div>
     </footer>
   </div>
@@ -55,6 +55,7 @@ import { ElMessage } from 'element-plus'
 import { Search, ShoppingCart, ArrowDown, Setting } from '@element-plus/icons-vue'
 import store from '../store'
 import { uiState } from '../mock/config'
+import { apiMode } from '../api'
 
 const router = useRouter()
 const keyword = ref('')

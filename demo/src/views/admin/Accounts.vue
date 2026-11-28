@@ -45,7 +45,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchAccounts } from '../../mock/api'
+import { fetchAccounts } from '../../api'
 import store from '../../store'
 
 const kind = ref('merchant')

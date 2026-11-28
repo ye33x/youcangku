@@ -86,7 +86,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchOrders } from '../../mock/api'
+import { fetchOrders } from '../../api'
 import { ORDER_STATUS, money } from '../../mock/config'
 import store from '../../store'
 

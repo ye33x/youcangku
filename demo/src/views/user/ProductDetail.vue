@@ -78,7 +78,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ShoppingCart, Star, StarFilled } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchProduct, fetchReviews } from '../../mock/api'
+import { fetchProduct, fetchProductReviews, recordBrowse, isReal } from '../../api'
 import { money } from '../../mock/config'
 import store from '../../store'
 
@@ -104,8 +104,10 @@ async function load() {
   error.value = ''
   try {
     product.value = await fetchProduct(route.params.id)
-    const res = await fetchReviews({ size: 100 })
+    // 真实模式：只取该商品「审核通过」的评价；模拟模式返回空列表
+    const res = await fetchProductReviews(route.params.id)
     allReviews.value = res.list
+    if (isReal()) recordBrowse(route.params.id).catch(() => {})
   } catch (e) {
     error.value = e.message
     product.value = null

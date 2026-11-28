@@ -1,0 +1,278 @@
+/**
+ * 真实后端请求层。
+ *
+ * - 统一通过 /api 前缀，由 Vite 代理转发到后端（开发期无跨域）
+ * - 请求自动带 JWT（sessionStorage 里的 ygc-token）
+ * - 统一解包 { code, message, data }，非 200 抛 ApiError
+ * - 超时 10s，网络错误/超时/401 都有明确文案
+ */
+
+const BASE = '/api'
+const TIMEOUT = 10000
+const TOKEN_KEY = 'ygc-token'
+const ROLE_KEY = 'ygc-role'
+
+export class ApiError extends Error {
+  constructor(message, code) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+  }
+}
+
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY) || ''
+
+async function request(path, { method = 'GET', body, params } = {}) {
+  let url = BASE + path
+  if (params) {
+    const qs = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') qs.append(k, v)
+    })
+    const s = qs.toString()
+    if (s) url += '?' + s
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT)
+  const headers = { 'Content-Type': 'application/json' }
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+
+  let resp
+  try {
+    resp = await fetch(url, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal
+    })
+  } catch (e) {
+    if (e.name === 'AbortError') throw new ApiError('请求超时（10 秒），请检查后端是否已启动', 'TIMEOUT')
+    throw new ApiError('网络异常，无法连接后端服务', 'NETWORK')
+  } finally {
+    clearTimeout(timer)
+  }
+
+  if (resp.status === 401) {
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(ROLE_KEY)
+    throw new ApiError('登录已过期，请重新登录', 401)
+  }
+
+  let json
+  try {
+    json = await resp.json()
+  } catch {
+    throw new ApiError(`响应不是 JSON（HTTP ${resp.status}）`, 'BAD_JSON')
+  }
+
+  if (json.code !== 200) {
+    throw new ApiError(json.message || `请求失败（${json.code}）`, json.code)
+  }
+  return json.data
+}
+
+/* ---------------------------------------------------------------------------
+ * 数据适配：把后端 DTO 转成 MVP 组件期望的结构
+ * 主要差异：salesCount → sales、productId → id、新增 emoji 占位图
+ * ------------------------------------------------------------------------ */
+
+const EMOJI_BY_CATEGORY = {
+  5: '🌰',
+  6: '🥜',
+  7: '🥬',
+  8: '🍇',
+  9: '🫘',
+  10: '🌻'
+}
+
+// 推荐接口不返回 categoryId，用名称兜底匹配图标
+const EMOJI_BY_NAME = [
+  [/南瓜子/, '🎃'],
+  [/瓜子/, '🌻'],
+  [/葡萄干/, '🍇'],
+  [/枣/, '🫘'],
+  [/开心果/, '🥬'],
+  [/巴旦木|杏仁/, '🥜'],
+  [/核桃/, '🌰'],
+  [/礼盒|礼包|每日坚果/, '🎁']
+]
+
+function pickEmoji(product) {
+  if (product.emoji) return product.emoji
+  if (product.categoryId && EMOJI_BY_CATEGORY[product.categoryId]) return EMOJI_BY_CATEGORY[product.categoryId]
+  const name = product.name || ''
+  for (const [re, emoji] of EMOJI_BY_NAME) {
+    if (re.test(name)) return emoji
+  }
+  const cid = product.categoryId || 0
+  if (cid >= 5 && cid <= 7) return '🌰'
+  if (cid === 8 || cid === 9) return '🍇'
+  if (cid === 10) return '🌻'
+  return '📦'
+}
+
+export function adaptProduct(p) {
+  if (!p) return p
+  return {
+    ...p,
+    id: p.id ?? p.productId,
+    sales: p.salesCount ?? p.sales ?? 0,
+    emoji: p.emoji || pickEmoji(p)
+  }
+}
+
+export function adaptRecommendItem(p) {
+  return {
+    ...adaptProduct(p),
+    id: p.productId ?? p.id,
+    strategy: p.strategy,
+    strategyLabel: p.strategyLabel,
+    reason: p.reason
+  }
+}
+
+const REVIEW_STATUS_TEXT = { 0: '待人工复核', 1: '已通过', 2: '已拒绝' }
+const REVIEW_STATUS_CODE = { 待人工复核: 0, 已通过: 1, 已拒绝: 2 }
+
+export function adaptReview(r) {
+  return {
+    ...r,
+    status: typeof r.status === 'number' ? REVIEW_STATUS_TEXT[r.status] : r.status,
+    userName: r.userName || `用户 ${r.userId}`,
+    productName: r.productName || `商品 ${r.productId}`,
+    createdAt: formatTime(r.createdAt)
+  }
+}
+
+const LOG_OPERATOR_TEXT = { 1: '管理员', 2: '商家', 3: '买家' }
+
+const LOG_ACTION_TEXT = {
+  PRODUCT_ONLINE: '上架商品',
+  PRODUCT_OFFLINE: '下架商品',
+  PRODUCT_CREATE: '发布商品',
+  PRODUCT_UPDATE: '编辑商品',
+  PRODUCT_DELETE: '删除商品',
+  PRODUCT_VIEW: '查看商品',
+  REVIEW_APPROVE: '审核通过评价',
+  REVIEW_REJECT: '拒绝评价',
+  REVIEW_REPLY: '回复评价',
+  ORDER_SHIP: '订单发货',
+  AFTER_SALE_HANDLE: '处理售后',
+  NOTICE_PUBLISH: '发布公告'
+}
+
+/** 把 ISO 时间转成 yyyy-MM-dd HH:mm，页面只做展示 */
+export function formatTime(value) {
+  if (!value) return ''
+  const s = String(value).replace('T', ' ')
+  return s.length >= 16 ? s.slice(0, 16) : s
+}
+
+export function adaptLog(l) {
+  return {
+    ...l,
+    operatorType: typeof l.operatorType === 'number' ? LOG_OPERATOR_TEXT[l.operatorType] : l.operatorType,
+    actionLabel: LOG_ACTION_TEXT[l.action] || l.action,
+    createdAt: formatTime(l.createdAt)
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 对外接口
+ * ------------------------------------------------------------------------ */
+
+export async function login({ account, password, role }) {
+  const data = await request('/public/auth/login', {
+    method: 'POST',
+    body: { account, password, role }
+  })
+  return data
+}
+
+export async function registerUser(payload) {
+  return request('/public/auth/register/user', { method: 'POST', body: payload })
+}
+
+export async function registerMerchant(payload) {
+  return request('/public/auth/register/merchant', { method: 'POST', body: payload })
+}
+
+export async function fetchCategories() {
+  const tops = await request('/public/categories')
+  return tops
+}
+
+export async function fetchProducts(query = {}) {
+  const { keyword, categoryId, minPrice, maxPrice, origin, sort, page = 1, size = 8, merchantId, status } = query
+  // 商家端走另一个接口
+  if (merchantId) {
+    const res = await request('/merchant/products', { params: { keyword, status, page, size } })
+    return { list: res.list.map(adaptProduct), total: res.total, page: res.page, size: res.size }
+  }
+  const res = await request('/user/products', {
+    params: { keyword, categoryId, minPrice, maxPrice, origin, sort, page, size }
+  })
+  return { list: res.list.map(adaptProduct), total: res.total, page: res.page, size: res.size }
+}
+
+export async function fetchProduct(id) {
+  const p = await request(`/user/products/${id}`)
+  return adaptProduct(p)
+}
+
+export async function fetchRecommend({ categoryId } = {}) {
+  const list = await request('/user/recommend/home', { params: { categoryId } })
+  return list.map(adaptRecommendItem)
+}
+
+export async function fetchHot({ categoryId, limit = 8 } = {}) {
+  const list = await request('/user/recommend/hot', { params: { categoryId, limit } })
+  return list.map(adaptRecommendItem)
+}
+
+export async function recordBrowse(productId, source = 1) {
+  return request(`/user/recommend/browse/${productId}`, { method: 'POST', params: { source } })
+}
+
+export async function fetchProductReviews(productId, page = 1, size = 10) {
+  const res = await request('/public/reviews', { params: { productId, page, size } })
+  return { list: res.list.map(adaptReview), total: res.total }
+}
+
+export async function fetchMerchantProducts({ keyword, status, page = 1, size = 8 }) {
+  const res = await request('/merchant/products', { params: { keyword, status, page, size } })
+  return { list: res.list.map(adaptProduct), total: res.total, page: res.page, size: res.size }
+}
+
+export async function toggleShelf(id, status) {
+  return request(`/merchant/products/${id}/shelf`, { method: 'PUT', params: { status } })
+}
+
+export async function saveProduct(payload) {
+  if (payload.id) {
+    return request(`/merchant/products/${payload.id}`, { method: 'PUT', body: payload })
+  }
+  return request('/merchant/products', { method: 'POST', body: payload })
+}
+
+export async function fetchAdminReviews({ status, page = 1, size = 50 }) {
+  const statusCode = status ? REVIEW_STATUS_CODE[status] : undefined
+  const res = await request('/admin/reviews', { params: { status: statusCode, page, size } })
+  return { list: res.list.map(adaptReview), total: res.total }
+}
+
+export async function auditReview(id, approve, remark) {
+  return request(`/admin/reviews/${id}/audit`, { method: 'PUT', body: { approve, remark } })
+}
+
+export async function fetchPendingReviewCount() {
+  return request('/admin/reviews/pending-count')
+}
+
+export async function fetchLogs({ action, operatorType, page = 1, size = 8 }) {
+  const typeCode = operatorType === '管理员' ? 1 : operatorType === '商家' ? 2 : undefined
+  const res = await request('/admin/logs', { params: { action, operatorType: typeCode, page, size } })
+  return { list: res.list.map(adaptLog), total: res.total, page: res.page, size: res.size }
+}

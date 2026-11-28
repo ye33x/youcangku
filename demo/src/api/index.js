@@ -1,0 +1,81 @@
+/**
+ * 统一数据出口。
+ *
+ * 页面只从这里 import，不关心底层是真实接口还是假数据。
+ * 后端没有对应接口的模块（订单、售后、公告、分类维护、账号管理、店铺、统计）
+ * 在 real 模式下仍然回落到 mock，并在 UI 上标注「模拟」。
+ */
+import * as real from './real'
+import * as mock from '../mock/api'
+import { isReal } from './mode'
+
+export { apiMode, setApiMode, isReal } from './mode'
+export { ApiError } from './real'
+
+/** 已对接后端：商品 */
+export function fetchProducts(query = {}) {
+  return isReal() ? real.fetchProducts(query) : mock.fetchProducts(query)
+}
+
+export function fetchProduct(id) {
+  return isReal() ? real.fetchProduct(id) : mock.fetchProduct(id)
+}
+
+/** 已对接后端：分类树 */
+export function fetchCategories() {
+  return isReal() ? real.fetchCategories() : mock.fetchCategories()
+}
+
+/** 已对接后端：推荐（策略由后端决定，前端只做展示） */
+export function fetchRecommend(options = {}) {
+  return isReal() ? real.fetchRecommend(options) : mock.fetchRecommend(options)
+}
+
+export function fetchHot(options = {}) {
+  return isReal() ? real.fetchHot(options) : mock.fetchRecommend({ hasBehavior: false, ...options })
+}
+
+export function recordBrowse(productId, source = 1) {
+  return isReal() ? real.recordBrowse(productId, source) : Promise.resolve()
+}
+
+/** 已对接后端：商品评价（仅审核通过） */
+export function fetchProductReviews(productId, page = 1, size = 10) {
+  return isReal() ? real.fetchProductReviews(productId, page, size) : Promise.resolve({ list: [], total: 0 })
+}
+
+/** 已对接后端：管理端评价审核（需 ADMIN token） */
+export function fetchAdminReviews(options = {}) {
+  return isReal() ? real.fetchAdminReviews(options) : mock.fetchReviews(options)
+}
+
+export function auditReview(id, approve, remark) {
+  return isReal() ? real.auditReview(id, approve, remark) : Promise.resolve()
+}
+
+/** 已对接后端：管理端操作日志 */
+export function fetchLogs(options = {}) {
+  return isReal() ? real.fetchLogs(options) : mock.fetchLogs(options)
+}
+
+/** 已对接后端：商家商品管理 */
+export function fetchMerchantProducts(options = {}) {
+  return isReal() ? real.fetchMerchantProducts(options) : mock.fetchProducts({ ...options, includeOffline: true })
+}
+
+export function toggleShelf(id, status) {
+  return isReal() ? real.toggleShelf(id, status) : Promise.resolve()
+}
+
+export function saveProduct(payload) {
+  return isReal() ? real.saveProduct(payload) : Promise.resolve()
+}
+
+/* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
+
+export const fetchOrders = mock.fetchOrders
+export const fetchReviews = mock.fetchReviews
+export const fetchAfterSales = mock.fetchAfterSales
+export const fetchNotices = mock.fetchNotices
+export const fetchAccounts = mock.fetchAccounts
+export const fetchStats = mock.fetchStats

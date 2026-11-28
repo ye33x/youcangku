@@ -48,7 +48,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchNotices } from '../../mock/api'
+import { fetchNotices } from '../../api'
 import store from '../../store'
 
 const loading = ref(false)
