@@ -157,6 +157,15 @@ export function fetchKeywords() {
   return isReal() ? real.fetchKeywords() : Promise.resolve([])
 }
 
+/** 已对接后端：商家回复审核（管理端） */
+export function fetchAdminReplies(options = {}) {
+  return isReal() ? real.fetchAdminReplies(options) : Promise.resolve({ list: [] })
+}
+
+export function auditReply(id, approve, remark) {
+  return real.auditReply(id, approve, remark)
+}
+
 export function createKeyword(word) {
   return real.createKeyword(word)
 }

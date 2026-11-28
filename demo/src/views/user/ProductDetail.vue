@@ -60,7 +60,7 @@
                 <span class="muted">{{ r.createdAt }}</span>
               </div>
               <p>{{ r.content }}</p>
-              <div v-if="r.reply" class="reply">商家回复：{{ r.reply }}</div>
+              <div v-if="r.replyContent || r.reply" class="reply">商家回复：{{ r.replyContent || r.reply }}</div>
             </div>
           </el-tab-pane>
           <el-tab-pane label="售后说明" name="after">

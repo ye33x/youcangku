@@ -6,12 +6,13 @@
     <div class="toolbar">
       <el-radio-group v-model="status" size="small" @change="load">
         <el-radio-button value="待人工复核">待人工复核</el-radio-button>
+        <el-radio-button value="待审回复">待审回复</el-radio-button>
         <el-radio-button value="已通过">已通过</el-radio-button>
         <el-radio-button value="已拒绝">已拒绝</el-radio-button>
         <el-radio-button value="">全部</el-radio-button>
       </el-radio-group>
       <el-button size="small" :icon="Setting" @click="openKeywordDrawer">关键词库</el-button>
-      <span class="muted" style="margin-left: auto">共 {{ list.length }} 条</span>
+      <span class="muted" style="margin-left: auto">共 {{ isReplyMode ? replyList.length : list.length }} 条</span>
     </div>
 
     <div v-if="status === '待人工复核' && list.length" class="batch-bar">
@@ -28,11 +29,30 @@
     <div class="card-panel">
       <AsyncBlock
         :loading="loading" :error="error"
-        :empty="!loading && !error && list.length === 0"
-        :empty-text="status === '待人工复核' ? '没有需要人工复核的评价，全部自动通过了' : '没有' + (status || '') + '评价'"
+        :empty="!loading && !error && (isReplyMode ? replyList.length === 0 : list.length === 0)"
+        :empty-text="isReplyMode ? '没有待审核的商家回复' : status === '待人工复核' ? '没有需要人工复核的评价，全部自动通过了' : '没有' + (status || '') + '评价'"
         empty-action="看全部" @retry="load" @empty-action="onShowAll"
       >
-        <div v-for="r in list" :key="r.id" class="review">
+        <div v-if="isReplyMode">
+          <div v-for="r in replyList" :key="r.id" class="review">
+            <div class="r-head">
+              <el-tag size="small" type="warning">{{ REPLY_STATUS_TEXT[r.status] || '待审核' }}</el-tag>
+              <b>{{ r.shopName }}</b>
+              <span class="muted small">{{ r.createdAt }}</span>
+              <span class="right muted small">商品：{{ r.productName }}</span>
+            </div>
+            <div class="reply-box">
+              <div class="muted small">评价原文：{{ r.reviewContent }}</div>
+              <div class="reply"><b>商家回复：</b>{{ r.content }}</div>
+            </div>
+            <div class="ops">
+              <el-button size="small" type="primary" @click="onAuditReply(r, true)">通过</el-button>
+              <el-button size="small" type="danger" plain @click="onAuditReply(r, false)">拒绝</el-button>
+            </div>
+          </div>
+        </div>
+
+        <div v-else v-for="r in list" :key="r.id" class="review">
           <div class="r-head">
             <el-checkbox v-if="status === '待人工复核'" :model-value="selected.includes(r.id)" @change="(v) => toggle(r.id, v)" />
             <el-tag size="small" :type="AUDIT_STATUS[r.status]?.type">{{ r.status }}</el-tag>
@@ -92,7 +112,8 @@ import { Setting } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
 import {
   fetchAdminReviews as fetchReviews, auditReview, isReal,
-  fetchKeywords, createKeyword, toggleKeyword as apiToggleKeyword, deleteKeyword
+  fetchKeywords, createKeyword, toggleKeyword as apiToggleKeyword, deleteKeyword,
+  fetchAdminReplies, auditReply
 } from '../../api'
 import { AUDIT_STATUS } from '../../mock/config'
 import { keywords as mockKeywords, addKeyword, removeKeyword, toggleKeyword } from '../../mock/keywords'
@@ -122,6 +143,11 @@ const batching = ref(false)
 const keywordDrawer = ref(false)
 const newWord = ref('')
 
+// 商家回复审核
+const replyList = ref([])
+const isReplyMode = computed(() => status.value === '待审回复')
+const REPLY_STATUS_TEXT = { 0: '待审核', 1: '已通过', 2: '已拒绝' }
+
 const allChecked = computed(() => list.value.length > 0 && selected.value.length === list.value.length)
 const indeterminate = computed(() => selected.value.length > 0 && selected.value.length < list.value.length)
 
@@ -130,12 +156,29 @@ async function load() {
   error.value = ''
   selected.value = []
   try {
-    const res = await fetchReviews({ status: status.value, size: 50 })
-    list.value = res.list
+    if (isReplyMode.value) {
+      const res = await fetchAdminReplies({ status: 0, size: 50 })
+      replyList.value = res.list
+      list.value = []
+    } else {
+      const res = await fetchReviews({ status: status.value, size: 50 })
+      list.value = res.list
+      replyList.value = []
+    }
   } catch (e) {
     error.value = e.message
   } finally {
     loading.value = false
+  }
+}
+
+async function onAuditReply(row, approve) {
+  try {
+    await auditReply(row.id, approve, approve ? '回复内容合规' : '回复含不当内容')
+    ElMessage.success(approve ? '回复已通过，前台可见' : '回复已拒绝')
+    load()
+  } catch (e) {
+    ElMessage.error(e.message)
   }
 }
 

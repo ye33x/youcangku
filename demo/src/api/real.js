@@ -440,6 +440,20 @@ export async function fetchKeywords() {
   return request('/admin/reviews/keywords')
 }
 
+/* ---------------- 商家回复审核（管理端） ---------------- */
+
+export async function fetchAdminReplies({ status, page = 1, size = 50 } = {}) {
+  const res = await request('/admin/reviews/replies', { params: { status, page, size } })
+  return {
+    list: res.list.map((r) => ({ ...r, createdAt: formatTime(r.createdAt) })),
+    total: res.total
+  }
+}
+
+export async function auditReply(id, approve, remark) {
+  return request(`/admin/reviews/replies/${id}/audit`, { method: 'PUT', body: { approve, remark } })
+}
+
 export async function createKeyword(word) {
   return request('/admin/reviews/keywords', { method: 'POST', body: { word } })
 }

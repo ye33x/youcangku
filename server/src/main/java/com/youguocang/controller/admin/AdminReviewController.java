@@ -8,12 +8,19 @@ import com.youguocang.common.BizException;
 import com.youguocang.common.PageResult;
 import com.youguocang.entity.Review;
 import com.youguocang.entity.ReviewReply;
+import com.youguocang.entity.Shop;
 import com.youguocang.mapper.ReviewMapper;
 import com.youguocang.mapper.ReviewReplyMapper;
+import com.youguocang.mapper.ShopMapper;
 import com.youguocang.security.UserContext;
 import com.youguocang.service.OperationLogService;
 import com.youguocang.service.ReviewViewEnricher;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -36,14 +43,17 @@ public class AdminReviewController {
     private final ReviewReplyMapper reviewReplyMapper;
     private final OperationLogService operationLogService;
     private final ReviewViewEnricher reviewViewEnricher;
+    private final ShopMapper shopMapper;
 
     public AdminReviewController(ReviewMapper reviewMapper, ReviewReplyMapper reviewReplyMapper,
                                  OperationLogService operationLogService,
-                                 ReviewViewEnricher reviewViewEnricher) {
+                                 ReviewViewEnricher reviewViewEnricher,
+                                 ShopMapper shopMapper) {
         this.reviewMapper = reviewMapper;
         this.reviewReplyMapper = reviewReplyMapper;
         this.operationLogService = operationLogService;
         this.reviewViewEnricher = reviewViewEnricher;
+        this.shopMapper = shopMapper;
     }
 
     /** 评价列表，status 不传则全部。 */
@@ -83,9 +93,60 @@ public class AdminReviewController {
         return ApiResult.ok();
     }
 
+    /** 商家回复列表，status 不传则全部。 */
+    @GetMapping("/replies")
+    public ApiResult<PageResult<Map<String, Object>>> replyList(@RequestParam(required = false) Integer status,
+                                                                @RequestParam(defaultValue = "1") long page,
+                                                                @RequestParam(defaultValue = "10") long size) {
+        List<ReviewReply> all = reviewReplyMapper.selectList(new LambdaQueryWrapper<ReviewReply>()
+                .eq(status != null, ReviewReply::getStatus, status)
+                .orderByAsc(ReviewReply::getStatus)
+                .orderByDesc(ReviewReply::getCreatedAt));
+
+        long total = all.size();
+        int from = (int) Math.min(Math.max((page - 1) * size, 0), total);
+        int to = (int) Math.min(from + size, total);
+        List<ReviewReply> pageReplies = new ArrayList<>(all.subList(from, to));
+
+        Map<Long, Review> reviewById = new LinkedHashMap<>();
+        Map<Long, String> shopByMerchant = new LinkedHashMap<>();
+        if (!pageReplies.isEmpty()) {
+            List<Long> reviewIds = pageReplies.stream().map(ReviewReply::getReviewId).distinct().toList();
+            for (Review review : reviewMapper.selectBatchIds(reviewIds)) {
+                reviewById.put(review.getId(), review);
+            }
+            reviewViewEnricher.enrich(new ArrayList<>(reviewById.values()));
+
+            List<Long> merchantIds = pageReplies.stream().map(ReviewReply::getMerchantId).distinct().toList();
+            if (!merchantIds.isEmpty()) {
+                for (Shop shop : shopMapper.selectList(new LambdaQueryWrapper<Shop>()
+                        .in(Shop::getMerchantId, merchantIds))) {
+                    shopByMerchant.put(shop.getMerchantId(), shop.getShopName());
+                }
+            }
+        }
+
+        List<Map<String, Object>> rows = pageReplies.stream().map(reply -> {
+            Review review = reviewById.get(reply.getReviewId());
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", reply.getId());
+            row.put("reviewId", reply.getReviewId());
+            row.put("content", reply.getContent());
+            row.put("status", reply.getStatus());
+            row.put("createdAt", reply.getCreatedAt());
+            row.put("merchantId", reply.getMerchantId());
+            row.put("shopName", shopByMerchant.getOrDefault(reply.getMerchantId(), "商家 " + reply.getMerchantId()));
+            row.put("reviewContent", review == null ? "" : review.getContent());
+            row.put("productName", review == null ? "" : review.getProductName());
+            row.put("reviewScore", review == null ? null : review.getScore());
+            return row;
+        }).collect(Collectors.toList());
+
+        return ApiResult.ok(PageResult.of(rows, total, page, size));
+    }
+
     /** 审核商家回复。 */
-    @PutMapping("/replies/{id}/audit")
-    public ApiResult<Void> auditReply(@PathVariable Long id, @RequestBody AuditRequest request) {
+    @PutMapping("/replies/{id}/audit")    public ApiResult<Void> auditReply(@PathVariable Long id, @RequestBody AuditRequest request) {
         ReviewReply reply = reviewReplyMapper.selectById(id);
         if (reply == null) {
             throw new BizException(BizCode.NOT_FOUND, "回复不存在");

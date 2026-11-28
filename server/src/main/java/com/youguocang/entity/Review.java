@@ -44,4 +44,8 @@ public class Review {
 
     @TableField(exist = false)
     private String productName;
+
+    /** 商家回复内容（仅审核通过的），前台展示用 */
+    @TableField(exist = false)
+    private String replyContent;
 }
