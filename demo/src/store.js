@@ -8,7 +8,7 @@ import { demoConfig, fakeRequest, sleep } from './mock/config'
 import { autoAudit } from './mock/keywords'
 import { isReal } from './api/mode'
 import { login as realLogin } from './api/real'
-import { fetchCart, addCartItem, fetchFavorites, addFavorite, removeFavorite } from './api'
+import { fetchCart, addCartItem, fetchFavorites, addFavorite, removeFavorite, fetchNotifications, markAllNotificationsRead } from './api'
 
 const ADMIN = { id: 1, username: 'admin', nickname: '平台管理员' }
 
@@ -396,7 +396,26 @@ export const store = {
   },
 
   // ---------------- 通知 / 日志 ----------------
-  markAllRead() {
+  /** 真实模式：从后端拉取站内消息（含未读数） */
+  async refreshNotifications() {
+    if (!isReal()) return
+    try {
+      state.notifications = await fetchNotifications()
+    } catch (e) {
+      console.warn('[notification] 同步失败', e.message)
+    }
+  },
+
+  async markAllRead() {
+    if (isReal()) {
+      try {
+        await markAllNotificationsRead()
+        await this.refreshNotifications()
+      } catch (e) {
+        console.warn('[notification] 全部已读失败', e.message)
+      }
+      return
+    }
     state.notifications.forEach((n) => (n.read = true))
   },
 

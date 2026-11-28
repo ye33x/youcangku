@@ -31,7 +31,8 @@
           站内消息
           <el-tag v-if="store.unreadCount.value" size="small" type="danger">{{ store.unreadCount.value }} 条未读</el-tag>
         </div>
-        <div v-for="m in store.state.notifications" :key="m.id" class="msg" :class="{ unread: !m.read }">
+        <div v-for="m in store.state.notifications" :key="m.id" class="msg" :class="{ unread: !m.read }"
+          @click="onOpenMsg(m)">
           <div class="msg-head">
             <el-tag size="small">{{ m.type }}</el-tag>
             <b>{{ m.title }}</b>
@@ -48,7 +49,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchNotices, fetchPublicNotices, isReal } from '../../api'
+import { fetchNotices, fetchPublicNotices, isReal, markNotificationRead } from '../../api'
 import store from '../../store'
 
 const loading = ref(false)
@@ -68,12 +69,30 @@ async function load() {
   }
 }
 
-function onReadAll() {
-  store.markAllRead()
+async function onReadAll() {
+  await store.markAllRead()
   ElMessage.success('已全部标为已读')
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  store.refreshNotifications()
+})
+
+/** 点开未读消息即标为已读 */
+async function onOpenMsg(m) {
+  if (m.read) return
+  try {
+    if (isReal()) {
+      await markNotificationRead(m.id)
+      await store.refreshNotifications()
+    } else {
+      m.read = true
+    }
+  } catch (e) {
+    console.warn('[notification] 标记已读失败', e.message)
+  }
+}
 </script>
 
 <style scoped>
@@ -81,7 +100,7 @@ onMounted(load)
 .block-title { font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
 .notice-head { display: flex; align-items: center; gap: 10px; }
 .notice p { font-size: 13px; line-height: 1.7; margin: 6px 0 0; }
-.msg { border-bottom: 1px dashed var(--ygc-border); padding: 12px 0; }
+.msg { border-bottom: 1px dashed var(--ygc-border); padding: 12px 0; cursor: pointer; }
 .msg.unread { background: #fffbeb; margin: 0 -12px; padding: 12px; border-radius: 8px; }
 .msg-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .msg p { margin: 6px 0 0; }

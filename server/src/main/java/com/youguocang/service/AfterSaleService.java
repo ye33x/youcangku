@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.youguocang.common.BizCode;
 import com.youguocang.common.BizException;
 import com.youguocang.entity.AfterSale;
+import com.youguocang.entity.Notification;
 import com.youguocang.entity.Order;
 import com.youguocang.entity.OrderItem;
 import com.youguocang.entity.Product;
@@ -40,16 +41,19 @@ public class AfterSaleService {
     private final ProductMapper productMapper;
     private final UserMapper userMapper;
     private final ShopMapper shopMapper;
+    private final NotificationService notificationService;
 
     public AfterSaleService(AfterSaleMapper afterSaleMapper, OrderMapper orderMapper,
                             OrderItemMapper orderItemMapper, ProductMapper productMapper,
-                            UserMapper userMapper, ShopMapper shopMapper) {
+                            UserMapper userMapper, ShopMapper shopMapper,
+                            NotificationService notificationService) {
         this.afterSaleMapper = afterSaleMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
         this.userMapper = userMapper;
         this.shopMapper = shopMapper;
+        this.notificationService = notificationService;
     }
 
     /** 买家申请售后 */
@@ -124,10 +128,21 @@ public class AfterSaleService {
             afterSale.setStatus(AfterSale.STATUS_AGREED);
             afterSaleMapper.updateById(afterSale);
             completeRefund(afterSale);
+            notificationService.notify(afterSale.getUserId(), Notification.TYPE_AFTER_SALE,
+                    "售后已处理：商家同意退款",
+                    "售后单 " + afterSale.getAfterSaleNo() + " 商家已同意，退款将原路退回。"
+                            + (remark == null || remark.isBlank() ? "" : "商家说明：" + remark),
+                    afterSale.getId());
         } else {
             afterSale.setStatus(AfterSale.STATUS_REJECTED);
             afterSaleMapper.updateById(afterSale);
             restoreOrderStatus(afterSale.getOrderId());
+            notificationService.notify(afterSale.getUserId(), Notification.TYPE_AFTER_SALE,
+                    "售后已处理：商家拒绝",
+                    "售后单 " + afterSale.getAfterSaleNo() + " 商家已拒绝。"
+                            + (remark == null || remark.isBlank() ? "" : "商家说明：" + remark)
+                            + " 如不认可，可申请平台介入。",
+                    afterSale.getId());
         }
         return afterSale;
     }
@@ -158,10 +173,20 @@ public class AfterSaleService {
         if (supportBuyer) {
             afterSaleMapper.updateById(afterSale);
             completeRefund(afterSale);
+            notificationService.notify(afterSale.getUserId(), Notification.TYPE_AFTER_SALE,
+                    "平台裁定：支持买家",
+                    "售后单 " + afterSale.getAfterSaleNo() + " 平台已裁定支持买家，退款将原路退回。"
+                            + (remark == null || remark.isBlank() ? "" : "裁定说明：" + remark),
+                    afterSale.getId());
         } else {
             afterSale.setStatus(AfterSale.STATUS_REJECTED);
             afterSaleMapper.updateById(afterSale);
             restoreOrderStatus(afterSale.getOrderId());
+            notificationService.notify(afterSale.getUserId(), Notification.TYPE_AFTER_SALE,
+                    "平台裁定：支持商家",
+                    "售后单 " + afterSale.getAfterSaleNo() + " 平台已裁定支持商家，申请被驳回。"
+                            + (remark == null || remark.isBlank() ? "" : "裁定说明：" + remark),
+                    afterSale.getId());
         }
         return afterSale;
     }

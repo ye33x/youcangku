@@ -306,6 +306,23 @@ export function arbitrateAfterSale(id, supportBuyer, remark) {
   return real.arbitrateAfterSale(id, supportBuyer, remark)
 }
 
+/** 已对接后端：站内消息 */
+export function fetchNotifications() {
+  return isReal() ? real.fetchNotifications() : Promise.resolve([])
+}
+
+export function fetchUnreadCount() {
+  return isReal() ? real.fetchUnreadCount() : Promise.resolve(0)
+}
+
+export function markNotificationRead(id) {
+  return real.markNotificationRead(id)
+}
+
+export function markAllNotificationsRead() {
+  return real.markAllNotificationsRead()
+}
+
 /** 已对接后端：收藏 */
 export function fetchProfile() {
   return isReal() ? real.fetchProfile() : Promise.resolve(null)

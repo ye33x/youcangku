@@ -676,6 +676,40 @@ export async function arbitrateAfterSale(id, supportBuyer, remark) {
   return request(`/admin/after-sales/${id}/arbitrate`, { method: 'PUT', body: { supportBuyer, remark } })
 }
 
+/* ---------------- 站内消息 ---------------- */
+
+const NOTICE_TYPE_TEXT = { 1: '订单通知', 2: '系统通知', 3: '售后通知' }
+
+function adaptNotification(n) {
+  return {
+    id: n.id,
+    type: NOTICE_TYPE_TEXT[n.type] || '系统通知',
+    title: n.title,
+    content: n.content,
+    read: n.isRead === 1,
+    bizId: n.bizId,
+    createdAt: formatTime(n.createdAt)
+  }
+}
+
+export async function fetchNotifications() {
+  const list = await request('/user/notifications')
+  return list.map(adaptNotification)
+}
+
+export async function fetchUnreadCount() {
+  const res = await request('/user/notifications/unread-count')
+  return res.count
+}
+
+export async function markNotificationRead(id) {
+  return request(`/user/notifications/${id}/read`, { method: 'PUT' })
+}
+
+export async function markAllNotificationsRead() {
+  return request('/user/notifications/read-all', { method: 'PUT' })
+}
+
 /* ---------------- 收藏 ---------------- */
 
 export async function fetchProfile() {

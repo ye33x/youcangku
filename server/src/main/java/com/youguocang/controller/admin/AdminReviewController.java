@@ -6,6 +6,7 @@ import com.youguocang.common.ApiResult;
 import com.youguocang.common.BizCode;
 import com.youguocang.common.BizException;
 import com.youguocang.common.PageResult;
+import com.youguocang.entity.Notification;
 import com.youguocang.entity.Review;
 import com.youguocang.entity.ReviewReply;
 import com.youguocang.entity.Shop;
@@ -44,16 +45,19 @@ public class AdminReviewController {
     private final OperationLogService operationLogService;
     private final ReviewViewEnricher reviewViewEnricher;
     private final ShopMapper shopMapper;
+    private final com.youguocang.service.NotificationService notificationService;
 
     public AdminReviewController(ReviewMapper reviewMapper, ReviewReplyMapper reviewReplyMapper,
                                  OperationLogService operationLogService,
                                  ReviewViewEnricher reviewViewEnricher,
-                                 ShopMapper shopMapper) {
+                                 ShopMapper shopMapper,
+                                 com.youguocang.service.NotificationService notificationService) {
         this.reviewMapper = reviewMapper;
         this.reviewReplyMapper = reviewReplyMapper;
         this.operationLogService = operationLogService;
         this.reviewViewEnricher = reviewViewEnricher;
         this.shopMapper = shopMapper;
+        this.notificationService = notificationService;
     }
 
     /** 评价列表，status 不传则全部。 */
@@ -87,6 +91,13 @@ public class AdminReviewController {
         review.setAuditRemark(request.remark());
         review.setAuditedAt(LocalDateTime.now());
         reviewMapper.updateById(review);
+
+        notificationService.notify(review.getUserId(), Notification.TYPE_SYSTEM,
+                request.approve() ? "评价已通过审核" : "评价未通过审核",
+                request.approve() ? "你的评价已通过审核，现在可以在商品页看到。"
+                        : "你的评价未通过审核" + (request.remark() == null || request.remark().isBlank()
+                        ? "。" : "：" + request.remark()),
+                review.getId());
 
         operationLogService.record(request.approve() ? "REVIEW_APPROVE" : "REVIEW_REJECT",
                 "评价#" + id, request.remark());
