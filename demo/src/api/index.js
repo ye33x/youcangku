@@ -121,6 +121,11 @@ export function shipOrder(id) {
   return isReal() ? real.shipOrder(id) : Promise.resolve()
 }
 
+/** 已对接后端：商家工作台统计 */
+export function fetchMerchantStats() {
+  return isReal() ? real.fetchMerchantStats() : Promise.resolve(null)
+}
+
 /** 已对接后端：收货地址（mock 模式下由 store 本地维护） */
 export function fetchAddresses() {
   return isReal() ? real.fetchAddresses() : Promise.resolve([])

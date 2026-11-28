@@ -366,6 +366,12 @@ export async function shipOrder(id) {
   return request(`/merchant/orders/${id}/ship`, { method: 'PUT' })
 }
 
+/* ---------------- 商家工作台统计 ---------------- */
+
+export async function fetchMerchantStats() {
+  return request('/merchant/stats')
+}
+
 /* ---------------- 收货地址 ---------------- */
 
 export function adaptAddress(a) {

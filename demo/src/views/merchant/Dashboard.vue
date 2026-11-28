@@ -26,7 +26,7 @@
 
       <div class="row">
         <div class="card-panel">
-          <div class="panel-title">近 6 个月销量趋势 <span class="muted small">（演示数据）</span></div>
+          <div class="panel-title">近 6 个月销量趋势 <span v-if="!real" class="muted small">（演示数据）</span><span v-else class="muted small">（后端统计）</span></div>
           <div class="fake-chart">
             <div v-for="b in bars" :key="b.label" class="fake-bar" :style="{ height: b.height + '%' }">
               <span>{{ b.label }}</span>
@@ -49,7 +49,7 @@
               <div>待处理售后</div>
               <div class="muted small">退货退款 / 仅退款申请</div>
             </div>
-            <el-badge :value="2" type="danger" />
+            <el-badge :value="stats.pendingAfterSale ?? 0" type="danger" />
           </div>
           <div class="todo" @click="$router.push('/merchant/reviews')">
             <div>
@@ -79,32 +79,64 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchStats } from '../../api'
+import { fetchStats, fetchMerchantStats, isReal } from '../../api'
 import { money } from '../../mock/config'
 import { products } from '../../mock/db'
 import store from '../../store'
 
+const real = isReal()
 const loading = ref(false)
 const error = ref('')
-const stats = ref({ orderCount: 0, revenue: 0, productCount: 0, pendingShip: 0, pendingAudit: 0 })
+const stats = ref({ orderCount: 0, revenue: 0, productCount: 0, pendingShip: 0, pendingAudit: 0, pendingAfterSale: 0 })
 const topProducts = ref([])
+const monthly = ref([])
 
-const bars = [
-  { label: '6月', height: 42 }, { label: '7月', height: 58 }, { label: '8月', height: 36 },
-  { label: '9月', height: 74 }, { label: '10月', height: 88 }, { label: '11月', height: 64 }
-]
+const bars = computed(() => {
+  if (!real) {
+    return [
+      { label: '6月', height: 42 }, { label: '7月', height: 58 }, { label: '8月', height: 36 },
+      { label: '9月', height: 74 }, { label: '10月', height: 88 }, { label: '11月', height: 64 }
+    ]
+  }
+  const max = Math.max(...monthly.value.map((m) => m.amount), 1)
+  return monthly.value.map((m) => ({
+    label: m.month.slice(5) + '月',
+    height: Math.round((m.amount / max) * 88) + (m.amount > 0 ? 8 : 2),
+    amount: m.amount
+  }))
+})
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    stats.value = await fetchStats('merchant', store.state.user?.id || 1)
-    topProducts.value = products
-      .filter((p) => p.merchantId === (store.state.user?.id || 1))
-      .sort((a, b) => b.sales - a.sales)
-      .slice(0, 5)
+    if (real) {
+      const s = await fetchMerchantStats()
+      stats.value = {
+        orderCount: s.todayOrders,
+        revenue: s.todaySales,
+        productCount: s.productCount,
+        pendingShip: s.pendingShip,
+        pendingAudit: s.pendingReview,
+        pendingAfterSale: s.pendingAfterSale
+      }
+      topProducts.value = (s.topProducts || []).map((p) => ({
+        name: p.name,
+        originPlace: p.originPlace || '—',
+        stock: p.stock,
+        sales: p.sales,
+        price: p.price
+      }))
+      monthly.value = (s.monthlySales || []).map((m) => ({ month: m.month, amount: Number(m.amount) }))
+    } else {
+      stats.value = await fetchStats('merchant', store.state.user?.id || 1)
+      topProducts.value = products
+        .filter((p) => p.merchantId === (store.state.user?.id || 1))
+        .sort((a, b) => b.sales - a.sales)
+        .slice(0, 5)
+    }
   } catch (e) {
     error.value = e.message
   } finally {
