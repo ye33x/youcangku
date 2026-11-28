@@ -83,7 +83,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import ProductCard from '../../components/ProductCard.vue'
-import { fetchAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress, isReal } from '../../api'
+import { fetchAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress, isReal, fetchProfile, updateProfile } from '../../api'
 import { products } from '../../mock/db'
 import store from '../../store'
 
@@ -107,7 +107,23 @@ async function loadAddresses() {
   }
 }
 
-onMounted(loadAddresses)
+onMounted(() => {
+  loadAddresses()
+  loadProfile()
+})
+
+/** 真实模式：从后端拉取昵称/邮箱，避免显示本地旧值 */
+async function loadProfile() {
+  if (!real) return
+  try {
+    const p = await fetchProfile()
+    if (!p) return
+    profile.nickname = p.nickname || profile.nickname
+    profile.email = p.email || ''
+  } catch (e) {
+    console.warn('[profile] 加载失败', e.message)
+  }
+}
 
 const profile = reactive({
   nickname: store.state.user?.nickname || '',
@@ -140,11 +156,26 @@ async function onSave() {
     return
   }
   saving.value = true
-  await new Promise((r) => setTimeout(r, 600))
-  store.state.user.nickname = profile.nickname
-  sessionStorage.setItem('ygc-user', JSON.stringify(store.state.user))
-  saving.value = false
-  ElMessage.success('资料已保存')
+  try {
+    let saved = null
+    if (real) {
+      saved = await updateProfile({ nickname: profile.nickname, email: profile.email })
+    } else {
+      await new Promise((r) => setTimeout(r, 600))
+    }
+    // 同步到本地登录态，顶部导航立即生效
+    store.state.user = {
+      ...store.state.user,
+      nickname: saved?.nickname ?? profile.nickname,
+      email: saved?.email ?? profile.email
+    }
+    sessionStorage.setItem('ygc-user', JSON.stringify(store.state.user))
+    ElMessage.success('资料已保存')
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
 }
 
 function onChangePwd() {

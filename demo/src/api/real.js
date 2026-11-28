@@ -678,6 +678,14 @@ export async function arbitrateAfterSale(id, supportBuyer, remark) {
 
 /* ---------------- 收藏 ---------------- */
 
+export async function fetchProfile() {
+  return request('/user/profile')
+}
+
+export async function updateProfile(payload) {
+  return request('/user/profile', { method: 'PUT', body: payload })
+}
+
 export async function fetchFavorites() {
   const list = await request('/user/favorites')
   return list.map(adaptProduct)

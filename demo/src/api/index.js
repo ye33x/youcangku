@@ -307,6 +307,13 @@ export function arbitrateAfterSale(id, supportBuyer, remark) {
 }
 
 /** 已对接后端：收藏 */
+export function fetchProfile() {
+  return isReal() ? real.fetchProfile() : Promise.resolve(null)
+}
+
+export function updateProfile(payload) {
+  return isReal() ? real.updateProfile(payload) : Promise.resolve(null)
+}
 export function fetchFavorites() {
   return isReal() ? real.fetchFavorites() : Promise.resolve([])
 }
