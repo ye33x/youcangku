@@ -147,6 +147,23 @@ export function createReview(payload) {
   return isReal() ? real.createReview(payload) : Promise.resolve({ autoApproved: true, hitKeywords: [] })
 }
 
+/** 已对接后端：关键词库管理（管理端） */
+export function fetchKeywords() {
+  return isReal() ? real.fetchKeywords() : Promise.resolve([])
+}
+
+export function createKeyword(word) {
+  return real.createKeyword(word)
+}
+
+export function toggleKeyword(id) {
+  return real.toggleKeyword(id)
+}
+
+export function deleteKeyword(id) {
+  return real.deleteKeyword(id)
+}
+
 /* ---------------- 后端暂无接口，real 模式下也走 mock ---------------- */
 
 export const fetchOrders = mock.fetchOrders

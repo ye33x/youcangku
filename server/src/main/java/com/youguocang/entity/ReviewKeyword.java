@@ -21,5 +21,7 @@ public class ReviewKeyword {
     private String word;
     /** 1 启用 0 停用 */
     private Integer enabled;
+    /** 累计命中次数 */
+    private Integer hitCount;
     private LocalDateTime createdAt;
 }

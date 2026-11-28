@@ -1,6 +1,7 @@
 package com.youguocang.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.youguocang.common.BizCode;
 import com.youguocang.common.BizException;
 import com.youguocang.entity.Order;
@@ -81,7 +82,7 @@ public class ReviewService {
             throw new BizException(BizCode.CONFLICT, "该商品已评价过了");
         }
 
-        List<String> hits = scanKeywords(content);
+        List<ReviewKeyword> hits = scanKeywords(content);
         Review review = new Review();
         review.setOrderItemId(item.getId());
         review.setOrderId(order.getId());
@@ -97,19 +98,26 @@ public class ReviewService {
         item.setReviewed(1);
         orderItemMapper.updateById(item);
 
-        return new SubmitResult(review, hits);
+        // 命中计数累加，供管理端「关键词库」展示
+        for (ReviewKeyword hit : hits) {
+            reviewKeywordMapper.update(null, new LambdaUpdateWrapper<ReviewKeyword>()
+                    .eq(ReviewKeyword::getId, hit.getId())
+                    .setSql("hit_count = hit_count + 1"));
+        }
+
+        return new SubmitResult(review, hits.stream().map(ReviewKeyword::getWord).toList());
     }
 
-    /** 命中检测：不区分大小写，返回命中的词（用于给用户提示）。 */
-    private List<String> scanKeywords(String content) {
+    /** 命中检测：不区分大小写，返回命中的关键词实体。 */
+    private List<ReviewKeyword> scanKeywords(String content) {
         List<ReviewKeyword> keywords = reviewKeywordMapper.selectList(
                 new LambdaQueryWrapper<ReviewKeyword>().eq(ReviewKeyword::getEnabled, 1));
-        List<String> hits = new ArrayList<>();
+        List<ReviewKeyword> hits = new ArrayList<>();
         String lower = content.toLowerCase();
         for (ReviewKeyword keyword : keywords) {
             String word = keyword.getWord();
             if (word != null && !word.isBlank() && lower.contains(word.toLowerCase())) {
-                hits.add(word);
+                hits.add(keyword);
             }
         }
         return hits;

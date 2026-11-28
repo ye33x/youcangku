@@ -10,7 +10,7 @@
         <el-radio-button value="已拒绝">已拒绝</el-radio-button>
         <el-radio-button value="">全部</el-radio-button>
       </el-radio-group>
-      <el-button size="small" :icon="Setting" @click="keywordDrawer = true">关键词库</el-button>
+      <el-button size="small" :icon="Setting" @click="openKeywordDrawer">关键词库</el-button>
       <span class="muted" style="margin-left: auto">共 {{ list.length }} 条</span>
     </div>
 
@@ -72,12 +72,13 @@
       <div v-for="k in keywords" :key="k.id" class="kw">
         <div class="kw-main">
           <b>{{ k.word }}</b>
-          <el-tag size="small" type="info" effect="plain">{{ k.category }}</el-tag>
-          <span class="muted small">命中 {{ k.hit }} 次</span>
+          <el-tag v-if="k.category" size="small" type="info" effect="plain">{{ k.category }}</el-tag>
+          <span class="muted small">命中 {{ k.hit ?? 0 }} 次</span>
         </div>
         <div class="kw-ops">
-          <el-switch :model-value="k.enabled" size="small" @change="(v) => toggleKeyword(k.id, v)" />
-          <el-button text size="small" type="danger" @click="removeKeyword(k.id)">删除</el-button>
+          <el-switch :model-value="k.enabled === 1 || k.enabled === true" size="small"
+            @change="(v) => onToggleKeyword(k, v)" />
+          <el-button text size="small" type="danger" @click="onRemoveKeyword(k)">删除</el-button>
         </div>
       </div>
     </el-drawer>
@@ -89,10 +90,28 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting } from '@element-plus/icons-vue'
 import AsyncBlock from '../../components/AsyncBlock.vue'
-import { fetchAdminReviews as fetchReviews, auditReview, isReal } from '../../api'
+import {
+  fetchAdminReviews as fetchReviews, auditReview, isReal,
+  fetchKeywords, createKeyword, toggleKeyword as apiToggleKeyword, deleteKeyword
+} from '../../api'
 import { AUDIT_STATUS } from '../../mock/config'
-import { keywords, addKeyword, removeKeyword, toggleKeyword } from '../../mock/keywords'
+import { keywords as mockKeywords, addKeyword, removeKeyword, toggleKeyword } from '../../mock/keywords'
 import store from '../../store'
+
+// 关键词库：真实模式读后端，模拟模式用本地数据
+const realKeywords = ref([])
+const keywords = computed(() =>
+  isReal() ? realKeywords.value.map((k) => ({ ...k, hit: k.hitCount })) : mockKeywords
+)
+
+async function loadKeywords() {
+  if (!isReal()) return
+  try {
+    realKeywords.value = await fetchKeywords()
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
 
 const status = ref('待人工复核')
 const loading = ref(false)
@@ -184,17 +203,63 @@ async function batchAudit(approve) {
   }
 }
 
-function onAddKeyword() {
+async function onAddKeyword() {
+  const word = (newWord.value || '').trim()
+  if (!word) {
+    ElMessage.warning('请输入关键词')
+    return
+  }
   try {
-    const w = addKeyword(newWord.value)
+    if (isReal()) {
+      await createKeyword(word)
+      await loadKeywords()
+    } else {
+      addKeyword(word)
+    }
     newWord.value = ''
-    ElMessage.success('已添加关键词：' + w)
+    ElMessage.success('已添加关键词：' + word)
   } catch (e) {
     ElMessage.warning(e.message)
   }
 }
 
-onMounted(load)
+async function onToggleKeyword(k, enabled) {
+  try {
+    if (isReal()) {
+      await apiToggleKeyword(k.id)
+      await loadKeywords()
+    } else {
+      toggleKeyword(k.id, enabled)
+    }
+    ElMessage.success(enabled ? '已启用' : '已停用')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function onRemoveKeyword(k) {
+  try {
+    if (isReal()) {
+      await deleteKeyword(k.id)
+      await loadKeywords()
+    } else {
+      removeKeyword(k.id)
+    }
+    ElMessage.success('已删除：' + k.word)
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+function openKeywordDrawer() {
+  keywordDrawer.value = true
+  loadKeywords()
+}
+
+onMounted(() => {
+  load()
+  loadKeywords()
+})
 </script>
 
 <style scoped>

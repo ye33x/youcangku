@@ -427,3 +427,21 @@ export async function createReview({ orderItemId, score, content }) {
     autoApproved: res.review?.status === 1
   }
 }
+
+/* ---------------- 关键词库（管理端） ---------------- */
+
+export async function fetchKeywords() {
+  return request('/admin/reviews/keywords')
+}
+
+export async function createKeyword(word) {
+  return request('/admin/reviews/keywords', { method: 'POST', body: { word } })
+}
+
+export async function toggleKeyword(id) {
+  return request(`/admin/reviews/keywords/${id}/enabled`, { method: 'PUT' })
+}
+
+export async function deleteKeyword(id) {
+  return request(`/admin/reviews/keywords/${id}`, { method: 'DELETE' })
+}
